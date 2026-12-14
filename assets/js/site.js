@@ -873,7 +873,7 @@
       const h = document.createElement('h3');
       h.textContent = first ? 'Thanks, ' + first + '.' : 'Thanks.';
       const p1 = document.createElement('p');
-      p1.textContent = "We've got your details and will reply within 60 minutes.";
+      p1.textContent = "We've got your details and will reply the same day.";
       const p2 = document.createElement('p');
       p2.className = 'thanks-note';
       p2.textContent = "We've also sent a confirmation to " + email + '. Not there? Check your spam folder.';
