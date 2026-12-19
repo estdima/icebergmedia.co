@@ -430,7 +430,7 @@ html:not(.anim) .dive-line, html:not(.anim) .scroll-hint { display: none; }
 .reel-ring .ad {
   position: absolute; margin: 0; transform-origin: 50% 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden;
   box-shadow: 0 0 0 1px rgba(214, 236, 250, 0.08);
-  -webkit-box-reflect: below 2px linear-gradient(transparent 72%, rgba(255, 255, 255, 0.2));
+  -webkit-box-reflect: below 2px linear-gradient(transparent 76%, rgba(255, 255, 255, 0.16));
 }
 .reel-ring .ad img { pointer-events: none; -webkit-user-drag: none; }
 .reel-shade { position: absolute; inset: 0; background: #04111C; opacity: 0; pointer-events: none; }

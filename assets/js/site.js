@@ -971,6 +971,440 @@
     place(target());
   }
 
+  /* ------------------------------------------------------------------ the ads reel */
+
+  // With motion on, the row of sample ads becomes a reel: the ads stand on a ring of see-through film, seen from a
+  // little above, and only the front of the ring is in view. Drag or swipe it, scroll it sideways on a trackpad, use the
+  // arrows (buttons, or the keys once it has focus), or click an ad at the side to bring it to the front. The ads are
+  // HTML (CSS 3D); the film is drawn on a canvas behind them with the same perspective. With only a few ads, the ring
+  // shows them more than once (the copies are hidden from screen readers). It only redraws while it moves.
+  function initReel() {
+    const row = document.querySelector('.ads-row');
+    if (!row || !root.classList.contains('anim')) return;
+    if (!(window.CSS && CSS.supports && CSS.supports('transform-style', 'preserve-3d'))) return;
+    const ads = Array.from(row.children).filter((el) => el.classList.contains('ad'));
+    if (ads.length < 2) return;
+
+    const el = (tag, cls) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      return n;
+    };
+    const reel = el('div', 'reel');
+    reel.setAttribute('role', 'region');
+    reel.setAttribute('aria-roledescription', 'carousel');
+    reel.setAttribute('aria-label', 'Sample ads');
+    const view = el('div', 'reel-view');
+    view.tabIndex = 0;
+    view.setAttribute('aria-label', 'Sample ads: use the left and right arrow keys to turn the reel');
+    const film = el('canvas', 'reel-film');
+    film.setAttribute('aria-hidden', 'true');
+    const ring = el('div', 'reel-ring');
+    view.append(film, ring);
+    const chevron = (d) => '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + d + '"/></svg>';
+    const nav = el('div', 'reel-nav');
+    const prev = el('button', 'reel-btn');
+    prev.type = 'button';
+    prev.setAttribute('aria-label', 'Previous ad');
+    prev.innerHTML = chevron('M12.5 4.5 7 10l5.5 5.5');
+    const next = el('button', 'reel-btn');
+    next.type = 'button';
+    next.setAttribute('aria-label', 'Next ad');
+    next.innerHTML = chevron('M7.5 4.5 13 10l-5.5 5.5');
+    const count = el('span', 'reel-count');
+    count.setAttribute('aria-live', 'polite');
+    nav.append(prev, count, next);
+    reel.append(view, nav);
+
+    // The cards: the ads, then copies until the ring is long enough that an ad never shows twice at the same spot.
+    const RATIO = (fig) => (fig.classList.contains('ad-feed') ? 0.8 : 0.5625); // width / height
+    const GAP = 0.07; // between two ads, as a share of their height
+    const setLen = ads.reduce((a, fig) => a + RATIO(fig) + GAP, 0); // one round of the ads, in ad heights
+    const copies = Math.max(2, Math.ceil(5.6 / setLen)); // the widest view shows about 4.6 ad heights of ring
+    const cards = [];
+    for (let c = 0; c < copies; c++) {
+      ads.forEach((fig, i) => {
+        const card = c ? fig.cloneNode(true) : fig;
+        if (c) {
+          card.setAttribute('aria-hidden', 'true');
+          card.removeAttribute('id');
+          card.querySelectorAll('img').forEach((im) => { im.alt = ''; });
+        }
+        card.classList.remove('reveal', 'in', 'now');
+        const shade = el('div', 'reel-shade');
+        card.appendChild(shade);
+        ring.appendChild(card);
+        cards.push({ el: card, shade, i, r: RATIO(fig), s: 0, w: 0, h: 0, a: 9, hidden: false });
+      });
+    }
+    row.replaceWith(reel);
+
+    // Geometry for the screen size (all of it scales with the ads' height).
+    let L = 0; // the ring's length along the front edge of the ads, in px
+    let R = 0; // its radius
+    let A0 = 0.5; // ads fade out between these angles (radians) either side of the front
+    let A1 = 1;
+    const V = {}; // the view: perspective, camera tilt, where the ring sits
+    function layout() {
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const phone = W <= 760;
+      let h = W >= 1100 ? 430 : phone ? 340 : 390;
+      h = Math.round(Math.max(250, Math.min(h, 0.52 * H, phone ? 1.05 * W : 1e9)));
+      R = h * (phone ? 1.62 : W >= 1100 ? 1.6 : 1.5);
+      A0 = phone ? 0.42 : 0.5;
+      A1 = phone ? 0.95 : 1.02;
+      V.P = Math.round(h * (phone ? 3.1 : 2.6));
+      V.tilt = (phone ? -12 : -14) * (Math.PI / 180);
+      V.ct = Math.cos(V.tilt);
+      V.st = Math.sin(V.tilt);
+      V.h = h;
+      V.film = 0.62 * h; // the film's width
+      V.filmR = R + 0.2 * V.film; // its middle line: the ads stand a little in from it, so most of it is in front
+      V.W = W;
+      V.H = Math.round(h * 1.36); // the view's height
+      V.po = Math.round(V.H * 0.42); // the perspective's eye height in the view
+      // Put the front ad's foot at 80% of the view: the ring's centre is R·sin(tilt) above it, before perspective.
+      const foot = V.H * 0.8;
+      V.top = V.po + (foot - V.po) * (V.P + R * (1 - V.ct)) / V.P + R * V.st;
+      view.style.setProperty('--reel-h', V.H + 'px');
+      view.style.setProperty('--reel-p', V.P + 'px');
+      view.style.setProperty('--reel-po', V.po + 'px');
+      ring.style.top = V.top.toFixed(1) + 'px';
+      ring.style.transform = 'translateZ(' + (-R).toFixed(1) + 'px) rotateX(' + V.tilt.toFixed(5) + 'rad)';
+      let s = 0;
+      cards.forEach((c) => {
+        c.h = h;
+        c.w = Math.round(c.r * h);
+        c.s = s + c.w / 2;
+        s += c.w + GAP * h;
+        c.el.style.width = c.w + 'px';
+        c.el.style.height = c.h + 'px';
+        c.el.style.left = -c.w / 2 + 'px';
+        c.el.style.top = -c.h + 'px';
+      });
+      L = s;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      film.width = Math.round(W * dpr);
+      film.height = Math.round(V.H * dpr);
+      V.dpr = dpr;
+    }
+
+    // Where a point of the ring's floor (angle a from the front, distance r from the centre) lands in the view: the same
+    // sums the browser does for the ads (ring: rotateX(tilt), then back by R; then the view's perspective).
+    function proj(a, r) {
+      const x = r * Math.sin(a);
+      const z = r * Math.cos(a);
+      const y = -z * V.st; // rotateX: y' = y cos - z sin (y = 0 on the floor)
+      const Z = z * V.ct - R;
+      const k = V.P / (V.P - Z);
+      return [V.W / 2 + x * k, V.po + (V.top + y - V.po) * k];
+    }
+
+    let pos = 0; // how far the reel has turned, in px along the front edge of the ads
+    let target = 0;
+    let vel = 0;
+    const wrap = (d) => d - L * Math.round(d / L);
+    const smooth = (a, b, x) => {
+      const t = clamp((x - a) / (b - a));
+      return t * t * (3 - 2 * t);
+    };
+
+    function drawFilm() {
+      const g = film.getContext('2d');
+      const k = V.dpr;
+      g.setTransform(k, 0, 0, k, 0, 0);
+      g.clearRect(0, 0, V.W, V.H);
+      const half = V.film / 2;
+      const rIn = V.filmR - half;
+      const rOut = V.filmR + half;
+      const band = 0.19 * V.film; // the sprocket-hole bands along both edges
+      const amax = A1 + 0.12;
+      const fade = (a) => 1 - smooth(A0 + 0.05, amax, Math.abs(a));
+      const N = 72;
+      // The film itself, in slices so it can fade towards the sides.
+      for (let i = 0; i < N; i++) {
+        const a0 = -amax + (2 * amax * i) / N;
+        const a1 = a0 + (2 * amax) / N + 0.002;
+        const f = fade((a0 + a1) / 2);
+        if (f <= 0.003) continue;
+        const p1 = proj(a0, rIn);
+        const p2 = proj(a1, rIn);
+        const p3 = proj(a1, rOut);
+        const p4 = proj(a0, rOut);
+        g.beginPath();
+        g.moveTo(p1[0], p1[1]);
+        g.lineTo(p2[0], p2[1]);
+        g.lineTo(p3[0], p3[1]);
+        g.lineTo(p4[0], p4[1]);
+        g.closePath();
+        g.fillStyle = 'rgba(176, 212, 238, ' + (0.13 * f).toFixed(4) + ')';
+        g.fill();
+        // the denser edge bands
+        for (const [ra, rb] of [[rIn, rIn + band], [rOut - band, rOut]]) {
+          const q1 = proj(a0, ra);
+          const q2 = proj(a1, ra);
+          const q3 = proj(a1, rb);
+          const q4 = proj(a0, rb);
+          g.beginPath();
+          g.moveTo(q1[0], q1[1]);
+          g.lineTo(q2[0], q2[1]);
+          g.lineTo(q3[0], q3[1]);
+          g.lineTo(q4[0], q4[1]);
+          g.closePath();
+          g.fillStyle = 'rgba(176, 212, 238, ' + (0.11 * f).toFixed(4) + ')';
+          g.fill();
+        }
+      }
+      // The edges, as fine bright lines.
+      for (const r of [rIn, rOut]) {
+        for (let i = 0; i < N; i++) {
+          const a0 = -amax + (2 * amax * i) / N;
+          const a1 = a0 + (2 * amax) / N;
+          const f = fade((a0 + a1) / 2);
+          if (f <= 0.003) continue;
+          const p1 = proj(a0, r);
+          const p2 = proj(a1, r);
+          g.beginPath();
+          g.moveTo(p1[0], p1[1]);
+          g.lineTo(p2[0], p2[1]);
+          g.strokeStyle = 'rgba(214, 236, 250, ' + (0.5 * f).toFixed(4) + ')';
+          g.lineWidth = 1.2;
+          g.stroke();
+        }
+      }
+      // The sprocket holes and the frame lines move with the ads (the film runs as the reel turns).
+      const pitch = 0.055 * V.h; // along the middle line
+      const holeW = 0.5 * pitch;
+      const holeD = 0.5 * band;
+      const first = Math.ceil((-amax * V.filmR + pos) / pitch);
+      const last = Math.floor((amax * V.filmR + pos) / pitch);
+      g.lineWidth = 1;
+      for (let j = first; j <= last; j++) {
+        const a = (j * pitch - pos) / V.filmR;
+        const f = fade(a);
+        if (f <= 0.003) continue;
+        const da = holeW / 2 / V.filmR;
+        for (const rc of [rIn + band / 2, rOut - band / 2]) {
+          const p1 = proj(a - da, rc - holeD / 2);
+          const p2 = proj(a + da, rc - holeD / 2);
+          const p3 = proj(a + da, rc + holeD / 2);
+          const p4 = proj(a - da, rc + holeD / 2);
+          g.beginPath();
+          g.moveTo(p1[0], p1[1]);
+          g.lineTo(p2[0], p2[1]);
+          g.lineTo(p3[0], p3[1]);
+          g.lineTo(p4[0], p4[1]);
+          g.closePath();
+          g.fillStyle = 'rgba(3, 13, 22, ' + (0.55 * f).toFixed(4) + ')';
+          g.fill();
+          g.strokeStyle = 'rgba(214, 236, 250, ' + (0.42 * f).toFixed(4) + ')';
+          g.stroke();
+        }
+        if (j % 4 === 0) { // a frame line across the picture area every fourth hole
+          const p1 = proj(a, rIn + band);
+          const p2 = proj(a, rOut - band);
+          g.beginPath();
+          g.moveTo(p1[0], p1[1]);
+          g.lineTo(p2[0], p2[1]);
+          g.strokeStyle = 'rgba(214, 236, 250, ' + (0.16 * f).toFixed(4) + ')';
+          g.stroke();
+        }
+      }
+    }
+
+    function draw() {
+      cards.forEach((c) => {
+        const a = wrap(c.s - pos) / R;
+        c.a = a;
+        const fa = Math.abs(a);
+        const op = 1 - smooth(A0, A1, fa);
+        if (op <= 0.002) {
+          if (!c.hidden) {
+            c.hidden = true;
+            c.el.style.visibility = 'hidden';
+          }
+          return;
+        }
+        if (c.hidden) {
+          c.hidden = false;
+          c.el.style.visibility = '';
+        }
+        c.el.style.transform = 'rotateY(' + a.toFixed(5) + 'rad) translateZ(' + R.toFixed(1) + 'px)';
+        c.el.style.opacity = op.toFixed(3);
+        c.shade.style.opacity = (0.62 * smooth(0.04, A1, fa)).toFixed(3);
+      });
+      drawFilm();
+    }
+
+    // The ad nearest the front, and where the reel turns to for the next or previous one.
+    const nearest = (p) => {
+      let best = null;
+      cards.forEach((c) => {
+        const d = wrap(c.s - p);
+        if (!best || Math.abs(d) < Math.abs(best.d)) best = { c, d };
+      });
+      return best;
+    };
+    const snap = (p) => p + nearest(p).d;
+    function step(n) {
+      const here = nearest(target).c;
+      const k = cards.indexOf(here);
+      const to = cards[(k + n + cards.length * 4) % cards.length];
+      target = target + wrap(to.s - target);
+      kick();
+    }
+    let shown = -1;
+    function label() {
+      const i = nearest(target).c.i;
+      if (i === shown) return;
+      shown = i;
+      count.textContent = i + 1 + ' / ' + ads.length;
+    }
+
+    // Motion: a spring towards the target (stiffer for the arrows, softer for the first sweep in).
+    let raf = 0;
+    let last = 0;
+    let stiff = 70;
+    let drag = null;
+    let wheelHold = false;
+    function frame(now) {
+      raf = 0;
+      const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
+      last = now;
+      if (!drag && !wheelHold) {
+        const k = stiff;
+        vel += (k * (target - pos) - 2 * Math.sqrt(k) * vel) * dt;
+        pos += vel * dt;
+        if (Math.abs(target - pos) < 0.05 && Math.abs(vel) < 0.5) {
+          pos = target;
+          vel = 0;
+          stiff = 70;
+        }
+      }
+      draw();
+      label();
+      if (drag || wheelHold || pos !== target) raf = requestAnimationFrame(frame);
+    }
+    function kick() {
+      if (!raf) {
+        last = 0;
+        raf = requestAnimationFrame(frame);
+      }
+    }
+
+    // Drag and swipe. A mostly sideways move turns the reel; up and down is left to the page (touch-action: pan-y).
+    view.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, p0: pos, on: false, vx: 0, lx: e.clientX, lt: performance.now(), card: e.target.closest ? e.target.closest('.ad') : null };
+    });
+    view.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x0;
+      if (!drag.on) {
+        if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(e.clientY - drag.y0)) return;
+        drag.on = true;
+        drag.x0 = e.clientX;
+        drag.p0 = pos;
+        view.classList.add('drag');
+        try { view.setPointerCapture(e.pointerId); } catch (err) { /* fine */ }
+        vel = 0;
+      }
+      const now = performance.now();
+      const dtm = Math.max(1, now - drag.lt);
+      drag.vx = 0.7 * drag.vx + 0.3 * (((e.clientX - drag.lx) / dtm) * 1000);
+      drag.lx = e.clientX;
+      drag.lt = now;
+      pos = drag.p0 - (e.clientX - drag.x0);
+      target = pos;
+      kick();
+    });
+    const release = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const d = drag;
+      drag = null;
+      view.classList.remove('drag');
+      if (d.on) {
+        // A fling carries on by up to two ads.
+        const v = performance.now() - d.lt > 80 ? 0 : -d.vx;
+        const reach = Math.max(-2.2, Math.min(2.2, (v * 0.2) / (0.75 * V.h))) * 0.75 * V.h;
+        target = snap(pos + reach);
+        vel = v;
+      } else if (e.type === 'pointerup' && d.card) {
+        // A click on an ad at the side brings it to the front.
+        const c = cards.find((x) => x.el === d.card);
+        if (c && Math.abs(c.a) > 0.05) target = pos + wrap(c.s - pos);
+      }
+      kick();
+    };
+    view.addEventListener('pointerup', release);
+    view.addEventListener('pointercancel', release);
+    view.addEventListener('lostpointercapture', release);
+
+    // Sideways scrolling on a trackpad (or Shift and the wheel) turns the reel; up and down scrolls the page.
+    let wheelT = 0;
+    view.addEventListener('wheel', (e) => {
+      const dx = e.deltaX || (e.shiftKey ? e.deltaY : 0);
+      if (!dx || Math.abs(dx) < Math.abs(e.shiftKey ? 0 : e.deltaY)) return;
+      e.preventDefault();
+      const unit = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? V.W : 1;
+      pos += dx * unit;
+      target = pos;
+      vel = 0;
+      wheelHold = true;
+      clearTimeout(wheelT);
+      wheelT = setTimeout(() => {
+        wheelHold = false;
+        target = snap(pos);
+        kick();
+      }, 160);
+      kick();
+    }, { passive: false });
+
+    prev.addEventListener('click', () => step(-1));
+    next.addEventListener('click', () => step(1));
+    view.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        step(e.key === 'ArrowLeft' ? -1 : 1);
+      }
+    });
+
+    layout();
+    target = pos = snap(0);
+    draw();
+    label();
+
+    // The first time it comes into view, the reel sweeps in from the right (not during a button glide).
+    if ('IntersectionObserver' in window) {
+      const seen = new IntersectionObserver((en) => {
+        if (!en[en.length - 1].isIntersecting) return;
+        seen.disconnect();
+        view.classList.add('in');
+        if (gliding || reduce) return;
+        pos = target - 2.4 * 0.7 * V.h;
+        stiff = 16;
+        vel = 0;
+        draw();
+        kick();
+      }, { threshold: 0.2 });
+      seen.observe(view);
+    } else view.classList.add('in');
+
+    let rraf = 0;
+    window.addEventListener('resize', () => {
+      if (rraf) return;
+      rraf = requestAnimationFrame(() => {
+        rraf = 0;
+        const i = nearest(target).c;
+        layout();
+        target = pos = i.s;
+        vel = 0;
+        draw();
+      });
+    });
+  }
+
   /* ------------------------------------------------------------------ FAQ */
 
   function initFaq() {
@@ -1258,6 +1692,7 @@
   tryRun(initWater);
   tryRun(initCoin);
   tryRun(initFaq);
+  tryRun(initReel);
   tryRun(initAds);
   tryRun(initForm);
 })();
