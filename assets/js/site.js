@@ -971,6 +971,407 @@
     place(target());
   }
 
+  /* ------------------------------------------------------------------ how it works: the laptop in the deep */
+
+  // With motion on and a big enough screen, the steps section is pinned for about four screens (.h-pin in site.css). It
+  // starts as a plain screen with the heading in the middle: the screen of a laptop (a phone, on phones held upright),
+  // seen from so close that it fills the view. Scrolling pulls the view back out of it into the deep, where the laptop
+  // floats with a blank screen, and the steps slide past in front of that screen one after another. Then the view goes
+  // back into the screen, which fills the view again as plain page, and the guarantee follows. The laptop is drawn on a
+  // canvas (nothing to load), and only while the section is on screen. A scrolled-to state is eased in over 85 ms, so
+  // wheel steps don't jump. A button glide lands on the first step (land); on its flat page the section is one still
+  // screen of that.
+  const how = { on: false, pinned: false, top: 0, total: 0, travel: 0, land: 0.3, sec: null, sync: null, seamless: null };
+
+  function initHow() {
+    const sec = $('how');
+    const stage = $('h-stage');
+    const canvas = $('h-device');
+    const head = $('h-head');
+    const list = $('h-steps');
+    if (!sec || !stage || !canvas || !head || !list || !root.classList.contains('anim')) return;
+    const g = canvas.getContext('2d');
+    if (!g) return;
+    const steps = Array.from(list.children);
+    const tops = steps.map((li) => li.querySelector('.step-top'));
+    const shade = stage.querySelector('.h-shade');
+    const prog = stage.querySelector('.h-progress');
+    const cur = $('h-cur');
+    const fill = $('h-fill');
+    how.on = true;
+    how.sec = sec;
+    pins.push(how);
+
+    const probe = document.createElement('div'); // the small viewport's height (svh), as in the dive
+    probe.setAttribute('aria-hidden', 'true');
+    probe.style.cssText = 'position:absolute;left:0;top:0;width:1px;height:100vh;height:100svh;visibility:hidden;pointer-events:none';
+    stage.appendChild(probe);
+
+    // The timeline, in screens of scroll while pinned.
+    const RUN = 3.95;
+    const OUT = [0, 0.8]; // the view pulls back out of the screen
+    const IN = [3.2, 3.95]; // and goes back into it
+    const HEAD = [0.42, 0.72]; // the heading fades as the first step comes in
+    const SLIDES = [[0.45, 1.05], [1.3, 1.9], [2.15, 2.75], [3.0, 3.5]]; // each step slides on by one place
+    const holdMid = (i) => (SLIDES[i][1] + SLIDES[i + 1][0]) / 2; // the middle of step i's still stretch
+    const LAND = holdMid(0);
+    how.land = LAND / RUN;
+
+    const docTop = (el) => {
+      let y = 0;
+      for (let n = el; n; n = n.offsetParent) y += n.offsetTop;
+      return y;
+    };
+
+    // The laptop's screen at rest: its size and centre (sw, sh, cx, cy), the zoom at which it covers the whole stage (z1),
+    // and the stage's size (W, L; H is the small viewport's height).
+    let M = null;
+    function measure() {
+      if (flat) return; // a glide's flat page: keep the pinned page's measurements
+      const W = stage.clientWidth || window.innerWidth;
+      const H = probe.offsetHeight || window.innerHeight;
+      const phone = W < 700 && H > W;
+      let sw;
+      let sh;
+      if (phone) {
+        sh = Math.min(0.7 * H, 2.12 * 0.74 * W);
+        sw = sh / 2.12;
+      } else {
+        sw = Math.min(W * (W >= 1100 ? 0.5 : 0.7), (0.86 * W) / 1.24, ((0.66 * H) / 1.3) * 1.6);
+        sh = sw / 1.6;
+      }
+      const pin = H >= 520 && sw >= (phone ? 220 : 440);
+      if (pin !== how.pinned) {
+        how.pinned = pin;
+        root.classList.toggle('h-pin', pin);
+        if (!pin) {
+          head.style.cssText = '';
+          steps.forEach((li, i) => { li.style.transform = ''; li.style.opacity = ''; tops[i].style.transform = ''; });
+          if (shade) shade.style.opacity = '';
+          if (prog) prog.style.opacity = '';
+        }
+      }
+      if (!pin) {
+        M = null;
+        return;
+      }
+      sw = Math.round(sw);
+      sh = Math.round(sh);
+      sec.style.setProperty('--h-run', Math.round(RUN * H) + 'px');
+      const L = stage.offsetHeight || H;
+      const cx = W / 2;
+      const cy = Math.round(H * (phone ? 0.47 : 0.44));
+      const z1 = (phone ? 1.12 : 1.05) * Math.max(W / sw, (2 * L - H) / sh);
+      const below = phone ? sh / 2 + 0.08 * sw : sh / 2 + 0.17 * sw; // from the screen's centre to the device's foot
+      M = { W, H, L, phone, sw, sh, cx, cy, z1, lz: Math.log(z1), gap: phone ? 0.95 * W : 0.8 * W };
+      stage.style.setProperty('--sx', Math.round(cx - sw / 2) + 'px');
+      stage.style.setProperty('--sy', Math.round(cy - sh / 2) + 'px');
+      stage.style.setProperty('--sw', sw + 'px');
+      stage.style.setProperty('--sh', sh + 'px');
+      stage.style.setProperty('--k', (phone ? Math.min(0.82, Math.max(0.62, sw / 330)) : Math.min(1.15, Math.max(0.7, sw / 760))).toFixed(3));
+      stage.style.setProperty('--py', Math.round(Math.min(H - 44, cy + below + (phone ? 26 : 0.05 * H))) + 'px');
+      stage.style.setProperty('--gy', cy + 'px');
+      stage.style.setProperty('--gr', Math.round(1.05 * Math.max(sw, sh)) + 'px');
+      how.top = docTop(sec);
+      how.total = Math.max(1, sec.offsetHeight - stage.offsetHeight);
+      // The canvas: the stage's size, at up to 2 device pixels per pixel and about 4.5 million pixels in all.
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(dpr, Math.sqrt(4.5e6 / Math.max(1, W * L)));
+      const cw = Math.round(W * dpr);
+      const ch = Math.round(L * dpr);
+      if (canvas.width !== cw || canvas.height !== ch) {
+        canvas.width = cw;
+        canvas.height = ch;
+      }
+      M.dpr = cw / W;
+    }
+
+    const target = () => {
+      if (flat || !how.pinned) return how.land;
+      return clamp((window.scrollY - how.top) / how.total);
+    };
+    // Which step is in front: -1 (the first still off to the right) to 3 (the last gone off to the left).
+    function focusAt(u) {
+      let f = -1;
+      SLIDES.forEach((sl, k) => {
+        if (u >= sl[1]) f = k;
+        else if (u > sl[0]) f = k - 1 + ease((u - sl[0]) / (sl[1] - sl[0]));
+      });
+      return f;
+    }
+    // How close the view is: z1 (inside the screen) to 1 (the laptop at rest), eased evenly in and out.
+    // Out of the screen it starts at speed and settles; back in, it gathers speed and ends inside the screen, where the
+    // view is plain page, so neither end shows a pause.
+    function zoomAt(u) {
+      if (u <= IN[0]) {
+        const t = 1 - clamp((u - OUT[0]) / (OUT[1] - OUT[0]));
+        return Math.exp(M.lz * t * t * t);
+      }
+      const t = clamp((u - IN[0]) / (IN[1] - IN[0]));
+      return Math.exp(M.lz * t * t * t);
+    }
+    const smooth = (a, b, x) => {
+      const t = clamp((x - a) / (b - a));
+      return t * t * (3 - 2 * t);
+    };
+
+    // Drawing. The shapes are in the device's own units (the rest size, the screen's centre at 0,0); the canvas maps them
+    // to the stage at the current zoom, so the edges stay sharp however close the view is.
+    function rp(x, y, w, h, r) { // adds a rounded rectangle to the path
+      g.moveTo(x + r, y);
+      g.arcTo(x + w, y, x + w, y + h, r);
+      g.arcTo(x + w, y + h, x, y + h, r);
+      g.arcTo(x, y + h, x, y, r);
+      g.arcTo(x, y, x + w, y, r);
+      g.closePath();
+    }
+    function rr(x, y, w, h, r) {
+      g.beginPath();
+      rp(x, y, w, h, r);
+    }
+    // A rounded frame: the outer rectangle less the inner one (the screen stays see-through).
+    function ring(o, i, fill) {
+      g.beginPath();
+      rp(o[0], o[1], o[2], o[3], o[4]);
+      rp(i[0], i[1], i[2], i[3], i[4]);
+      g.fillStyle = fill;
+      g.fill('evenodd');
+    }
+    function glassOn(x, y, w, h, r, a) {
+      // The blank screen: dark glass, with a soft sheen from the top left. a = 0 is clear (the page shows through).
+      if (a <= 0.002) return;
+      rr(x, y, w, h, r);
+      g.fillStyle = 'rgba(3, 11, 18, ' + (0.74 * a).toFixed(3) + ')';
+      g.fill();
+      const sheen = g.createLinearGradient(x, y, x + w * 0.55, y + h);
+      sheen.addColorStop(0, 'rgba(214, 236, 250, ' + (0.075 * a).toFixed(3) + ')');
+      sheen.addColorStop(0.42, 'rgba(214, 236, 250, ' + (0.02 * a).toFixed(3) + ')');
+      sheen.addColorStop(0.43, 'rgba(214, 236, 250, 0)');
+      g.fillStyle = sheen;
+      g.fill();
+      g.lineWidth = 1 / g.getTransform().a;
+      g.strokeStyle = 'rgba(0, 0, 0, ' + (0.5 * a).toFixed(3) + ')';
+      g.stroke();
+    }
+    function silver(y0, y1, top, bottom) {
+      const gr = g.createLinearGradient(0, y0, 0, y1);
+      gr.addColorStop(0, top);
+      gr.addColorStop(1, bottom);
+      return gr;
+    }
+    function laptop(sw, sh, a) {
+      const bz = 0.028 * sw; // bezel at the sides and top
+      const chin = 0.05 * sw; // and below the screen
+      const rim = 0.0055 * sw; // the lid's metal edge
+      const lw = sw + 2 * (bz + rim);
+      const lt = -sh / 2 - bz - rim;
+      const lb = sh / 2 + chin + rim;
+      // the deck: its top seen from a little above (a flat trapezoid), then its front edge
+      const dTop = lb - 0.004 * sw;
+      const dDepth = 0.074 * sw;
+      const backW = lw * 0.985;
+      const frontW = lw * 1.13;
+      const dFront = dTop + dDepth;
+      const edge = 0.016 * sw;
+      g.beginPath();
+      g.moveTo(-backW / 2, dTop);
+      g.lineTo(backW / 2, dTop);
+      g.lineTo(frontW / 2, dFront);
+      g.lineTo(-frontW / 2, dFront);
+      g.closePath();
+      g.fillStyle = silver(dTop, dFront, '#7F8F9C', '#B4C2CD');
+      g.fill();
+      // the keyboard's well and the trackpad, barely darker
+      const at = (t) => [backW + (frontW - backW) * t, dTop + dDepth * t];
+      const [w1, y1] = at(0.14);
+      const [w2, y2] = at(0.56);
+      g.beginPath();
+      g.moveTo(-w1 * 0.4, y1);
+      g.lineTo(w1 * 0.4, y1);
+      g.lineTo(w2 * 0.4, y2);
+      g.lineTo(-w2 * 0.4, y2);
+      g.closePath();
+      g.fillStyle = 'rgba(12, 26, 38, 0.2)';
+      g.fill();
+      const [w3, y3] = at(0.66);
+      const [w4, y4] = at(0.93);
+      g.beginPath();
+      g.moveTo(-w3 * 0.15, y3);
+      g.lineTo(w3 * 0.15, y3);
+      g.lineTo(w4 * 0.15, y4);
+      g.lineTo(-w4 * 0.15, y4);
+      g.closePath();
+      g.fillStyle = 'rgba(12, 26, 38, 0.1)';
+      g.fill();
+      rr(-frontW / 2, dFront - edge * 0.25, frontW, edge * 1.25, edge * 0.6);
+      g.fillStyle = silver(dFront, dFront + edge, '#AAB7C1', '#5D6B77');
+      g.fill();
+      g.fillStyle = 'rgba(244, 248, 251, 0.55)'; // the deck's front corner catches the light
+      g.fillRect(-frontW / 2 + edge, dFront - edge * 0.25, frontW - 2 * edge, Math.max(0.6, 0.0016 * sw));
+      // the hinge, in shadow under the lid
+      g.fillStyle = '#1D2730';
+      g.fillRect(-lw * 0.42, lb - 0.006 * sw, lw * 0.84, 0.011 * sw);
+      // the lid: a thin metal edge around black glass, around the screen
+      const lr = 0.03 * sw;
+      const glassBox = [-lw / 2 + rim, lt + rim, lw - 2 * rim, lb - lt - 2 * rim, lr - rim];
+      const screenBox = [-sw / 2, -sh / 2, sw, sh, 0.006 * sw];
+      ring([-lw / 2, lt, lw, lb - lt, lr], glassBox, silver(lt, lb, '#B9C7D2', '#77889A'));
+      ring(glassBox, screenBox, '#07090C');
+      // the camera
+      g.beginPath();
+      g.arc(0, lt + rim + bz * 0.5, Math.max(0.8, 0.0042 * sw), 0, Math.PI * 2);
+      g.fillStyle = '#1A222B';
+      g.fill();
+      glassOn(-sw / 2, -sh / 2, sw, sh, 0.006 * sw, a);
+      // light from above along the lid's top edge
+      g.fillStyle = 'rgba(214, 236, 250, 0.6)';
+      g.fillRect(-lw / 2 + lr, lt, lw - 2 * lr, Math.max(0.6, 0.0015 * sw));
+    }
+    function phone(sw, sh, a) {
+      const m = 0.045 * sw; // black border around the screen
+      const fr = 0.016 * sw; // the metal frame
+      const bw = sw + 2 * (m + fr);
+      const bh = sh + 2 * (m + fr);
+      const r = 0.17 * sw;
+      // the buttons on the sides
+      g.fillStyle = '#7D8C98';
+      rr(bw / 2 - fr * 0.4, -bh * 0.2, fr * 1.1, bh * 0.12, fr * 0.5);
+      g.fill();
+      rr(-bw / 2 - fr * 0.7, -bh * 0.26, fr * 1.1, bh * 0.07, fr * 0.5);
+      g.fill();
+      rr(-bw / 2 - fr * 0.7, -bh * 0.17, fr * 1.1, bh * 0.07, fr * 0.5);
+      g.fill();
+      const front = [-bw / 2 + fr, -bh / 2 + fr, bw - 2 * fr, bh - 2 * fr, r - fr];
+      ring([-bw / 2, -bh / 2, bw, bh, r], front, silver(-bh / 2, bh / 2, '#B9C7D2', '#728394'));
+      ring(front, [-sw / 2, -sh / 2, sw, sh, 0.12 * sw], '#07090C');
+      glassOn(-sw / 2, -sh / 2, sw, sh, 0.12 * sw, a);
+      // the camera, a small dot at the top of the screen
+      g.beginPath();
+      g.arc(0, -sh / 2 + 0.07 * sw, Math.max(1, 0.028 * sw), 0, Math.PI * 2);
+      g.fillStyle = '#020304';
+      g.fill();
+      g.fillStyle = 'rgba(214, 236, 250, 0.55)';
+      g.fillRect(-bw / 2 + r, -bh / 2, bw - 2 * r, Math.max(0.6, 0.004 * sw));
+    }
+
+    let drawn = -1; // the zoom and glass last drawn, so a frame that changes neither draws nothing
+    let drawnA = -1;
+    function draw(z, a) {
+      if (z === drawn && a === drawnA) return;
+      drawn = z;
+      drawnA = a;
+      const k = M.dpr;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, canvas.width, canvas.height);
+      if (z > M.z1 * 0.999) return; // inside the screen: nothing of the laptop is in view
+      const t = (z - 1) / (M.z1 - 1); // 0 at rest, 1 inside the screen
+      const x = M.cx + (M.W / 2 - M.cx) * t;
+      const y = M.cy + (M.H / 2 - M.cy) * t;
+      g.setTransform(k * z, 0, 0, k * z, k * x, k * y);
+      if (M.phone) phone(M.sw, M.sh, a);
+      else laptop(M.sw, M.sh, a);
+    }
+
+    // One state of the scene, for a progress q (0 to 1).
+    function render(q) {
+      if (!M) return;
+      const u = q * RUN;
+      const z = zoomAt(u);
+      const away = 1 - Math.log(z) / M.lz; // 0 inside the screen, 1 at rest
+      const a = smooth(0.05, 0.75, away); // the glass and the deep's shade come in as the view leaves the screen
+      draw(z, a);
+      if (shade) shade.style.opacity = a.toFixed(3);
+      // the heading sits on the screen it starts on, and goes with it
+      const t = (z - 1) / (M.z1 - 1);
+      const hx = (M.cx - M.W / 2) * (1 - t);
+      const hy = (M.cy - M.H / 2) * (1 - t);
+      const ho = 1 - smooth(HEAD[0], HEAD[1], u);
+      head.style.opacity = ho.toFixed(3);
+      head.style.visibility = ho > 0.002 ? '' : 'hidden';
+      head.style.transform = 'translate3d(' + hx.toFixed(1) + 'px,' + hy.toFixed(1) + 'px,0) scale(' + (z / M.z1).toFixed(4) + ')';
+      // the steps slide past in front; each number moves a little ahead of its step, as if nearer
+      const f = focusAt(u);
+      steps.forEach((li, i) => {
+        const d = i - f;
+        const o = 1 - smooth(0.42, 0.95, Math.abs(d));
+        li.style.opacity = o.toFixed(3);
+        li.style.visibility = o > 0.002 ? '' : 'hidden';
+        li.style.transform = 'translate3d(' + (d * M.gap).toFixed(1) + 'px,0,0)';
+        tops[i].style.transform = 'translate3d(' + (d * 0.22 * M.gap).toFixed(1) + 'px,0,0)';
+      });
+      if (prog) {
+        const on = smooth(-1, -0.45, f) * (1 - smooth(2.45, 3, f));
+        prog.style.opacity = on.toFixed(3);
+        if (cur) cur.textContent = '0' + (Math.min(2, Math.max(0, Math.round(f))) + 1);
+        if (fill) fill.style.transform = 'scaleX(' + clamp(f / 2).toFixed(4) + ')';
+      }
+    }
+
+    let q = -1;
+    let last = 0;
+    let raf = 0;
+    let near = false;
+    function frame(now) {
+      raf = 0;
+      if (!M) return;
+      const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
+      last = now;
+      const t = target();
+      if (q < 0 || gliding) q = t;
+      else q += (t - q) * (1 - Math.exp(-dt / 0.085));
+      if (Math.abs(t - q) < 0.00005) q = t;
+      render(q);
+      if (near && !document.hidden && q !== t) raf = requestAnimationFrame(frame); // until it has caught up
+    }
+    function wake() {
+      if (near && M && !raf) {
+        last = 0;
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    how.sync = () => {
+      q = target();
+      if (M) render(q);
+      wake();
+    };
+    how.seamless = (dy) => Math.abs(dy / how.total - how.land) < 0.002;
+
+    // Tabbing to a step's link brings that step to the front.
+    list.addEventListener('focusin', (e) => {
+      if (!how.pinned || flat || gliding) return;
+      const i = steps.findIndex((li) => li.contains(e.target));
+      if (i < 0) return;
+      const y = how.top + (holdMid(i) / RUN) * how.total;
+      if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);
+    });
+
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver((en) => {
+        near = en[en.length - 1].isIntersecting;
+        if (near) wake();
+      }, { rootMargin: '10% 0px 10% 0px' }).observe(sec);
+    } else {
+      near = true;
+    }
+    document.addEventListener('visibilitychange', wake);
+    window.addEventListener('scroll', wake, { passive: true });
+
+    let rraf = 0;
+    const remeasure = () => {
+      rraf = 0;
+      measure();
+      drawn = -1;
+      if (M) render(q < 0 ? target() : q);
+      wake();
+    };
+    window.addEventListener('resize', () => { if (!rraf) rraf = requestAnimationFrame(remeasure); });
+    window.addEventListener('load', remeasure);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(remeasure);
+    if ('ResizeObserver' in window) new ResizeObserver(() => { if (!rraf) rraf = requestAnimationFrame(remeasure); }).observe(document.body);
+    measure();
+    if (M) render(target());
+  }
+
   /* ------------------------------------------------------------------ the ads reel */
 
   // With motion on, the row of sample ads becomes a reel: the ads stand on a ring of see-through film, seen from a
@@ -1690,6 +2091,7 @@
   tryRun(initNav);
   tryRun(initBarHide);
   tryRun(initWater);
+  tryRun(initHow);
   tryRun(initCoin);
   tryRun(initFaq);
   tryRun(initReel);

@@ -17,6 +17,21 @@
   src: url(../fonts/outfit-latin.woff2) format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
+/* Instrument Serif (SIL Open Font License, assets/fonts/OFL-instrument-serif.txt): the steps' titles and numbers */
+@font-face {
+  font-family: 'Instrument Serif';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(../fonts/instrument-serif-latin.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Instrument Serif';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url(../fonts/instrument-serif-latin-italic.woff2) format('woff2');
+}
 
 :root {
   --navy: #0C2232;
@@ -237,35 +252,89 @@ html:not(.anim) .dive-line, html:not(.anim) .scroll-hint { display: none; }
 .b-nike { height: 29px; }
 .b-adidas { height: 39px; }
 
-/* how it works: one framed panel of three columns split by thin lines. Each column: number and title on top, the
-   step's line drawing in the middle, what happens and a link at the bottom. Rows line up across the columns. */
+/* how it works: three steps. Each: a big outlined number and a thin line icon, the title in two faces (serif, then
+   italic in ice blue), what happens and a link. Without motion: one framed row of three columns split by thin lines
+   (stacked on phones). With motion (.h-pin, below) they slide past a laptop's screen one after another. */
 .steps {
-  margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto 1fr auto;
+  margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
   border: 1px solid rgba(169, 195, 214, 0.22); border-radius: 24px; background: rgba(255, 255, 255, 0.015);
 }
-.step { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 28px; min-width: 0; padding: 36px 36px 34px; }
+.step { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; min-width: 0; padding: 34px 36px 36px; }
 .step + .step { border-left: 1px solid rgba(169, 195, 214, 0.22); }
-.step-top { display: flex; align-items: center; gap: 14px; }
+.step-top { display: flex; align-items: center; justify-content: space-between; align-self: stretch; margin-bottom: 6px; }
 .step-n {
-  display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%;
-  background: #FFFFFF; color: var(--navy); font-size: 15px; font-weight: 600; line-height: 1;
+  font-family: 'Instrument Serif', Georgia, 'Times New Roman', serif; font-weight: 400; font-size: 76px; line-height: 0.9;
+  letter-spacing: 0.01em; color: transparent; -webkit-text-stroke: 1.2px rgba(143, 211, 244, 0.75); font-variant-numeric: lining-nums;
 }
-.step h3 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 600; color: var(--on-dark); }
-.step-art { display: grid; place-items: center; min-height: 190px; }
-.step-art svg { display: block; height: 150px; width: auto; max-width: 100%; }
-/* the link sits at the bottom of the row, so the three links line up even when one step's text runs a line longer */
-.step-foot { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.step-icon { display: block; flex: none; width: 40px; height: 40px; color: var(--ice); }
+.step-t {
+  margin: 0; font-family: 'Instrument Serif', Georgia, 'Times New Roman', serif; font-weight: 400;
+  font-size: 34px; line-height: 1.04; letter-spacing: -0.005em; color: var(--on-dark);
+}
+.step-t .it { display: block; font-style: italic; color: var(--ice); }
 .step p { margin: 0; max-width: 340px; font-size: 17px; line-height: 1.5; color: var(--soft); }
-.step-link { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--on-dark); text-decoration: none; transition: color 350ms var(--ease); }
+.step-link { display: inline-flex; align-items: center; gap: 6px; margin-top: auto; padding-top: 4px; font-weight: 600; color: var(--on-dark); text-decoration: none; transition: color 350ms var(--ease); }
 .step-link svg { transition: transform 350ms var(--ease); }
 .step-link:hover { color: var(--ice); }
 .step-link:hover svg { transform: translateX(4px); }
+.h-shade, .h-device, .h-progress { display: none; }
 /* the frame rises in, then its columns fill in one after another (a fade only, so the lines stay put) */
 .anim .steps .step.reveal { transform: none; transition: opacity 900ms var(--ease); }
 .anim .steps .step.reveal:nth-child(1):not(.now) { transition-delay: 200ms; }
 .anim .steps .step.reveal:nth-child(2):not(.now) { transition-delay: 380ms; }
 .anim .steps .step.reveal:nth-child(3):not(.now) { transition-delay: 560ms; }
 .anim .steps .step.reveal.now { transition: none; }
+
+/* Pinned (.h-pin, set by site.js when the screen is big enough): the section is about four screens taller than its
+   stage (--h-run), which stays put while they are scrolled. site.js draws the laptop on the canvas, moves the heading
+   with the screen it starts on, and slides the steps (each sized to the laptop's screen: --sx, --sy, --sw, --sh). */
+.h-pin #how { height: calc(100lvh + var(--h-run, 300vh)); padding: 0; }
+.h-pin .h-stage { position: sticky; top: 0; height: 100vh; height: 100lvh; overflow: hidden; }
+/* the deep around the laptop: darker towards the edges, with a faint glow of light around it (fades in with the zoom) */
+.h-pin .h-shade {
+  display: block; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background:
+    radial-gradient(circle var(--gr, 760px) at 50% var(--gy, 44%), rgba(143, 211, 244, 0.1), rgba(143, 211, 244, 0) 100%),
+    radial-gradient(ellipse 75% 70% at 50% var(--gy, 44%), rgba(3, 12, 20, 0) 30%, rgba(3, 12, 20, 0.4) 72%, rgba(3, 12, 20, 0.7) 100%);
+}
+/* the laptop floats: a slow bob, on the compositor (the canvas is only redrawn when the view moves) */
+.h-pin .h-device {
+  display: block; position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none;
+  animation: h-float 7.6s ease-in-out infinite alternate;
+}
+@keyframes h-float {
+  from { transform: translate3d(0, -3px, 0) rotate(-0.12deg); }
+  to { transform: translate3d(0, 4px, 0) rotate(0.14deg); }
+}
+.flat .h-device { animation: none; }
+.h-pin .h-wrap { position: absolute; inset: 0; display: block; max-width: none; margin: 0; padding: 0; }
+.h-pin .h-head {
+  position: absolute; left: 0; right: 0; top: 0; height: 100vh; height: 100svh; margin: 0 auto; padding: 0 24px; max-width: 900px;
+  justify-content: center; align-items: center; text-align: center; transform-origin: 50% 50%; will-change: transform, opacity;
+}
+.h-pin .h-head.reveal, .h-pin .steps.reveal, .h-pin .steps .step.reveal { opacity: 1; transform: none; transition: none; }
+.h-pin .steps { position: absolute; inset: 0; display: block; border: 0; border-radius: 0; background: none; }
+.h-pin .step {
+  position: absolute; left: var(--sx, 0); top: var(--sy, 0); width: var(--sw, 600px); height: var(--sh, 380px);
+  justify-content: center; gap: calc(var(--k, 1) * 16px); padding: 0 calc(var(--sw, 600px) * 0.085); border: 0;
+  opacity: 0; will-change: transform, opacity;
+}
+.h-pin .step + .step { border: 0; }
+.h-pin .step-top { margin-bottom: calc(var(--k, 1) * 4px); will-change: transform; }
+.h-pin .step-n { font-size: calc(var(--k, 1) * 92px); -webkit-text-stroke-width: 1.3px; }
+.h-pin .step-icon { width: calc(var(--k, 1) * 46px); height: calc(var(--k, 1) * 46px); }
+.h-pin .step-t { font-size: calc(var(--k, 1) * 46px); }
+.h-pin .step p { max-width: 30em; font-size: calc(var(--k, 1) * 18px); }
+.h-pin .step-link { margin-top: calc(var(--k, 1) * 4px); }
+.h-pin .h-progress {
+  display: flex; align-items: center; gap: 14px; position: absolute; left: 50%; top: var(--py, 90%); transform: translateX(-50%);
+  font-size: 13px; font-weight: 600; letter-spacing: 0.14em; color: var(--muted); font-variant-numeric: tabular-nums; opacity: 0;
+}
+.h-cur { color: var(--on-dark); }
+.h-line { position: relative; display: block; width: 168px; height: 1px; background: rgba(169, 195, 214, 0.28); overflow: hidden; }
+.h-line i { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: var(--ice); transform-origin: 0 50%; transform: scaleX(0); }
+/* a glide's flat page: the stage is one still screen, showing the laptop with the first step */
+.flat.h-pin #how { height: auto; }
 
 /* guarantee: the promise beside a silver coin, between two thin lines */
 .guarantee {
@@ -522,11 +591,12 @@ html:not(.anim) .dive-line, html:not(.anim) .scroll-hint { display: none; }
   .b-arcteryx { height: 18px; }
   .b-nike { height: 25px; }
   .b-adidas { height: 34px; }
-  .steps { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; border-radius: 20px; }
-  .step { grid-row: auto; display: flex; flex-direction: column; gap: 22px; padding: 28px 24px; }
+  .steps { grid-template-columns: minmax(0, 1fr); border-radius: 20px; }
+  .step { gap: 16px; padding: 28px 24px 30px; }
   .step + .step { border-left: 0; border-top: 1px solid rgba(169, 195, 214, 0.22); }
-  .step-art { min-height: 0; }
-  .step-art svg { height: 120px; }
+  .step-n { font-size: 64px; }
+  .step-icon { width: 34px; height: 34px; }
+  .step-t { font-size: 32px; }
   .anim .steps .step.reveal:nth-child(n):not(.now) { transition-delay: 0ms; }
   .guarantee { grid-template-columns: 1fr; gap: 28px; padding: 48px 0; }
   .g-seal { width: 128px; }
