@@ -412,9 +412,52 @@ html:not(.anim) .dive-line, html:not(.anim) .scroll-hint { display: none; }
 .plain .btn { margin-top: 12px; }
 .page-plain .footer-in { border-top: 1px solid var(--line); padding-top: 32px; }
 
+/* ---------- the ads reel (site.js, with motion on): the row of ads becomes a ring of ads standing on a see-through
+   film strip, seen from a little above, with only its front in view. The film is drawn on a canvas behind the ads. ---------- */
+.reel { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.reel-view {
+  position: relative; width: 100vw; margin: 0 calc(50% - 50vw); height: var(--reel-h, 560px);
+  perspective: var(--reel-p, 1500px); perspective-origin: 50% var(--reel-po, 50%);
+  overflow: hidden; overflow: clip; touch-action: pan-y; cursor: grab;
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+  opacity: 0; transition: opacity 900ms var(--ease);
+}
+.reel-view.in { opacity: 1; }
+.reel-view.drag { cursor: grabbing; }
+.reel-view:focus-visible { outline-offset: -3px; }
+.reel-film { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.reel-ring { position: absolute; left: 50%; top: 0; width: 0; height: 0; transform-style: preserve-3d; }
+.reel-ring .ad {
+  position: absolute; margin: 0; transform-origin: 50% 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  box-shadow: 0 0 0 1px rgba(214, 236, 250, 0.08);
+  -webkit-box-reflect: below 2px linear-gradient(transparent 72%, rgba(255, 255, 255, 0.2));
+}
+.reel-ring .ad img { pointer-events: none; -webkit-user-drag: none; }
+.reel-shade { position: absolute; inset: 0; background: #04111C; opacity: 0; pointer-events: none; }
+.reel-nav { display: flex; align-items: center; gap: 16px; }
+.reel-btn {
+  display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border-radius: 50%;
+  border: 1px solid rgba(169, 195, 214, 0.32); background: rgba(12, 34, 50, 0.55); color: #FFFFFF; cursor: pointer;
+  transition: transform 350ms var(--ease), background-color 350ms var(--ease), border-color 350ms var(--ease);
+}
+.reel-btn:hover { transform: translateY(-2px); background: rgba(143, 211, 244, 0.14); border-color: rgba(143, 211, 244, 0.6); }
+.reel-btn:active { transform: scale(0.94); }
+.reel-count { min-width: 4.2em; text-align: center; font-size: 14px; font-weight: 500; letter-spacing: 0.08em; color: var(--muted); font-variant-numeric: tabular-nums; }
+#ads { overflow-x: clip; }
+
 /* ---------- a button glide's flat page (site.js): each pinned section is one still screen in its landing state, so the
    glide is one smooth move over the finished page ---------- */
 .flat { overflow-anchor: none; }
+/* the dive: its photo from top to bottom, the camera at rest, no blur, the hero text and the closing line in place */
+.flat.anim .dive { height: auto; }
+.flat.anim .dive-stage { position: relative; height: var(--dive-flat, 100lvh); }
+.flat #dive-scene, .flat #dive-blur, .flat #hero, .flat #dive-line p, .flat #scroll-hint { animation: none !important; }
+.flat #dive-scene { transform: none !important; }
+.flat #dive-blur { opacity: 0 !important; }
+.flat #hero { opacity: 1 !important; transform: none !important; visibility: visible !important; pointer-events: auto !important; }
+.flat #dive-line { top: var(--dive-flat-line, 74svh) !important; }
+.flat #dive-line p { opacity: 1 !important; transform: none !important; }
+.flat #scroll-hint { opacity: 0 !important; }
 .flat.g-pin #guarantee { height: auto; }
 .flat .g-coin { transform: none !important; }
 .flat .g-in { opacity: 1 !important; transform: none !important; }

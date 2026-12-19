@@ -52,6 +52,7 @@
   }
 
   function layout() {
+    if (flat) return; // a glide's flat page: keep the pinned page's geometry
     const W = D.stage.clientWidth;
     const HL = D.stage.clientHeight; // painted height (large viewport on phones)
     const H = Math.min(HL, D.probe.offsetHeight || HL); // composed height (small viewport: always visible)
@@ -96,7 +97,31 @@
     D.scene.style.height = S.toFixed(1) + 'px';
     D.line.style.top = (0.74 * H).toFixed(1) + 'px';
     if (SDA) diveCss();
+
+    // The flat page (button glides): the stage shows the photo from top to bottom with the camera at rest, a screen plus
+    // the camera's whole sink tall, with "Below every great ad..." where it ends up at the end of the dive.
+    dive.pinned = root.classList.contains('anim') && G.total > 0 && tyEnd < 0;
+    dive.top = G.top;
+    dive.total = G.total;
+    dive.travel = Math.max(0, Math.round(-tyEnd));
+    D.sec.style.setProperty('--dive-flat', (HL + dive.travel).toFixed(1) + 'px');
+    D.sec.style.setProperty('--dive-flat-line', (0.74 * H + dive.travel).toFixed(1) + 'px');
   }
+
+  // The dive as a pinned section (see pins, under button scrolls). A point of the pinned dive maps to the same view of the
+  // photo on the flat page; at the very top the two are the same, so a glide from the hero needs no cross-fade.
+  const easeInv = (u) => (u < 0.5 ? Math.cbrt(u / 4) : 1 - Math.cbrt(2 * (1 - u)) / 2);
+  const dive = {
+    sec: null, pinned: false, top: 0, total: 0, travel: 0, land: 0,
+    flatAt: (d) => -camAt(d / G.total),
+    pinAt: (e) => easeInv(clamp(e / dive.travel)) * K.sink * G.total,
+    seamless: (d) => d / G.total < K.textFade[0] && blurAt(d / G.total) < 0.02,
+    sync() {
+      if (SDA) return;
+      p = measureP();
+      render();
+    },
+  };
 
   // The camera's offset and the waterline's height (fraction of the screen) at a point q of the dive.
   const camAt = (q) => ease(clamp(q / K.sink)) * G.tyEnd;
@@ -104,7 +129,7 @@
   const blurAt = (q) => Math.max(0, 1 - Math.abs(waterAt(q) - K.blurMid) / K.blurHalf); // brief blur mid-dive only
 
   function render() {
-    if (!G || SDA) return;
+    if (!G || SDA || flat) return;
     D.scene.style.transform = 'translate3d(0,' + camAt(p).toFixed(1) + 'px,0)';
     if (D.blur) D.blur.style.opacity = reduce ? '0' : blurAt(p).toFixed(3);
 
@@ -180,7 +205,7 @@
 
   // Draw the dive for the current scroll position (only when it changed).
   function syncDive() {
-    if (!G || SDA) return;
+    if (!G || SDA || flat) return;
     const np = measureP();
     if (np !== p) {
       p = np;
@@ -200,6 +225,8 @@
     D.lineP = D.line.querySelector('p');
     D.hint = $('scroll-hint');
     D.header = document.querySelector('.site-header');
+    dive.sec = D.sec;
+    pins.push(dive);
 
     D.probe = document.createElement('div');
     D.probe.setAttribute('aria-hidden', 'true');
@@ -313,21 +340,24 @@
 
   const maxScroll = () => Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
 
-  // Sections that stay pinned while they play (the guarantee coin). Each keeps { sec, pinned, top, total, land, sync }
-  // up to date: its page position, how far it scrolls while pinned, and where a button glide lands in it (0 to 1).
+  // Sections that stay pinned while they play: the dive and the guarantee coin. Each keeps
+  // { sec, pinned, top, total, travel, land, flatAt, pinAt, seamless, sync } up to date: its page position, how far it
+  // scrolls while pinned, and where a button glide lands in it (0 to 1).
   const pins = [];
   let flat = false;
 
-  // A button glide doesn't play them. For the glide the page switches to its flat version (html.flat), where each
-  // pinned section is one still screen in its landing state, so the glide is one smooth move over the finished page.
-  // When it lands, the page switches back at the same spot. toFlat and fromFlat map a scroll position between the two.
+  // A button glide doesn't play them. For the glide the page switches to its flat version (html.flat), where they are
+  // finished and still, so the glide is one smooth move over the finished page. The coin's section is one still screen
+  // (travel 0); the dive is its photo from top to bottom, travel pixels taller than a screen, which a scroll simply
+  // passes over (flatAt maps a point of the pinned dive to the same view of the photo, pinAt maps back). When the glide
+  // lands, the page switches back at the same spot. toFlat and fromFlat map a scroll position between the two pages.
   const pinned = () => pins.filter((s) => s.pinned).sort((a, b) => a.top - b.top);
   function toFlat(y) {
     let cut = 0;
     for (const s of pinned()) {
       if (y < s.top) break;
-      if (y < s.top + s.total) return s.top - cut; // inside a pinned screen: its still screen, at the top
-      cut += s.total;
+      if (y < s.top + s.total) return s.top - cut + (s.travel ? s.flatAt(y - s.top) : 0);
+      cut += s.total - s.travel;
     }
     return y - cut;
   }
@@ -336,18 +366,20 @@
     for (const s of pinned()) {
       const top = s.top - cut;
       if (f < top) break;
-      if (s.land < 1 && f < top + 2) return s.top + s.land * s.total; // landed on its still screen
-      cut += s.total;
+      if (s.travel && f < top + s.travel) return s.top + s.pinAt(f - top);
+      if (!s.travel && s.land < 1 && f < top + 2) return s.top + s.land * s.total; // landed on its still screen
+      cut += s.total - s.travel;
     }
     return f + cut;
   }
-  // Whether a glide from a to b passes through (or starts inside) a pinned screen.
+  // Whether a glide from a to b passes through (or starts inside) a pinned screen, and whether switching to the flat
+  // page at y changes what's on the screen (then it cross-fades).
   const crossesPin = (a, b) => pinned().some((s) => Math.min(Math.max(a, b), s.top + s.total) - Math.max(Math.min(a, b), s.top) > 1);
-  const insidePin = (y) => pinned().some((s) => y > s.top + 1 && y < s.top + s.total - 1);
+  const changesView = (y) => pinned().some((s) => y > s.top + 1 && y < s.top + s.total - 1 && !(s.seamless && s.seamless(y - s.top)));
 
-  function setFlat(on) {
+  function setFlat(on, at) {
     if (on === flat) return;
-    const to = on ? toFlat(window.scrollY) : fromFlat(window.scrollY);
+    const to = at !== undefined ? at : on ? toFlat(window.scrollY) : fromFlat(window.scrollY);
     flat = on;
     root.classList.toggle('flat', on);
     window.scrollTo(0, to);
@@ -371,10 +403,10 @@
   function planGlide(from, to) {
     const dist = to - from;
     const plain = () => {
-      const dur = Math.min(1800, Math.max(800, Math.abs(dist) * 0.4));
+      const dur = Math.min(2000, Math.max(800, Math.abs(dist) * 0.38));
       return { dur, at: (ms) => from + dist * ease(clamp(ms / dur)) };
     };
-    if (!G || G.total <= 0) return plain();
+    if (flat || !G || G.total <= 0) return plain();
     const a = G.top;
     const b = G.top + G.total;
     const lo = Math.min(from, to);
@@ -454,7 +486,8 @@
       return Math.max(0, Math.min(maxScroll(), el.getBoundingClientRect().top + window.scrollY - offset));
     };
     const done = () => {
-      if (flat) setFlat(false);
+      // back to the pinned page at the same spot (a pinned section: exactly at its landing state, whatever the rounding)
+      if (flat) setFlat(false, scene ? scene.top + scene.land * scene.total : undefined);
       landNav();
       if (el) el.focus({ preventScroll: true });
     };
@@ -476,7 +509,7 @@
       glide(start, end, my, done);
     };
     const y = window.scrollY;
-    if (!flat && crossesPin(y, endAt())) swap(() => setFlat(true), insidePin(y)).then(go);
+    if (!flat && crossesPin(y, endAt())) swap(() => setFlat(true), changesView(y)).then(go);
     else go();
   }
 
@@ -704,7 +737,7 @@
   // the coin stays in its place and turns over while the section scrolls in.
   // The 3D coin is assets/js/coin.js (three.js, ~140 KB), loaded once the page is idle. Until then, or without WebGL,
   // the same moves play with the flat seal, which shows the logo on its back as it turns.
-  const coin = { on: false, pinned: false, top: 0, stageTop: 0, total: 0, land: 1, sec: null, sync: null };
+  const coin = { on: false, pinned: false, top: 0, stageTop: 0, total: 0, travel: 0, land: 1, sec: null, sync: null };
 
   function initCoin() {
     const sec = $('guarantee');
