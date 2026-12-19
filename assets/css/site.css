@@ -335,11 +335,10 @@ html:not(.anim) .dive-line, html:not(.anim) .scroll-hint { display: none; }
 /* a glide's flat page: the stage is one still screen, showing the laptop with the first step */
 .flat.h-pin #how { height: auto; }
 
-/* guarantee: the promise beside a silver coin, between two thin lines */
+/* guarantee: the promise beside a silver coin. No lines above or below it: they made the coin's moves look crooked (Dima) */
 .guarantee {
   width: calc(100% - 48px); max-width: 1152px; margin: 24px auto; padding: 72px 0;
   display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 64px; align-items: center;
-  border-top: 1px solid rgba(169, 195, 214, 0.18); border-bottom: 1px solid rgba(169, 195, 214, 0.18);
 }
 /* The seal's box is the coin's place. The coin (.g-coin) sits on it and site.js moves it: from big in the middle of the
    screen to here. Inside, either the 3D coin's canvas (.g-3d, once coin.js has loaded) or the flat seal, which turns over
