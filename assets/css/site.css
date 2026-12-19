@@ -17,6 +17,21 @@
   src: url(../fonts/outfit-latin.woff2) format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
+/* Instrument Serif (SIL Open Font License, assets/fonts/OFL-instrument-serif.txt): the steps' titles and numbers */
+@font-face {
+  font-family: 'Instrument Serif';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(../fonts/instrument-serif-latin.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Instrument Serif';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url(../fonts/instrument-serif-latin-italic.woff2) format('woff2');
+}
 
 :root {
   --navy: #0C2232;
@@ -173,18 +188,14 @@ html:not(.anim) .dive-line, html:not(.anim) .scroll-hint { display: none; }
   position: relative;
   isolation: isolate;
 }
-/* Bubbles (drawn in Figma, placed by site.js) in the empty spots, behind everything. They rise a little faster
-   than the page: --k is the extra speed, so a bubble is exactly where site.js put it when it is mid-screen. */
-.bubbles { position: absolute; inset: 0; z-index: -1; overflow: clip; pointer-events: none; }
-.bubble { position: absolute; display: block; width: var(--s); height: var(--s); opacity: var(--o); }
-.anim .bubble { will-change: transform; }
-@supports (animation-timeline: view()) {
-  .anim .bubble { animation: bubble-rise linear both; animation-timeline: view(); }
+/* The water (assets/js/water.js): a canvas fixed to the screen behind the deep sections (z-index -1 inside .deep, so
+   above its background and below its content). It only draws while the deep part is on screen, and the water fades
+   out at the deep part's ends. It fades in once drawn. */
+.water {
+  position: fixed; left: 0; top: 0; z-index: -1; display: block; width: 100%; height: 100vh; height: 100lvh;
+  pointer-events: none; opacity: 0; transition: opacity 1200ms var(--ease);
 }
-@keyframes bubble-rise {
-  from { transform: translate3d(0, calc(var(--k) * (50vh + var(--s) / 2)), 0); }
-  to { transform: translate3d(0, calc(var(--k) * (-50vh - var(--s) / 2)), 0); }
-}
+.water.in { opacity: 1; }
 .section { padding: 88px 0; }
 #ads, #how, #guarantee, #faq { scroll-margin-top: 72px; }
 .stack { display: flex; flex-direction: column; gap: 40px; }
@@ -241,29 +252,32 @@ html:not(.anim) .dive-line, html:not(.anim) .scroll-hint { display: none; }
 .b-nike { height: 29px; }
 .b-adidas { height: 39px; }
 
-/* how it works: one framed panel of three columns split by thin lines. Each column: number and title on top, the
-   step's line drawing in the middle, what happens and a link at the bottom. Rows line up across the columns. */
+/* how it works: three steps. Each: a big outlined number and a thin line icon, the title in two faces (serif, then
+   italic in ice blue), what happens and a link. Without motion: one framed row of three columns split by thin lines
+   (stacked on phones). With motion (.h-pin, below) they slide past a laptop's screen one after another. */
 .steps {
-  margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto 1fr auto;
+  margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
   border: 1px solid rgba(169, 195, 214, 0.22); border-radius: 24px; background: rgba(255, 255, 255, 0.015);
 }
-.step { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 28px; min-width: 0; padding: 36px 36px 34px; }
+.step { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; min-width: 0; padding: 34px 36px 36px; }
 .step + .step { border-left: 1px solid rgba(169, 195, 214, 0.22); }
-.step-top { display: flex; align-items: center; gap: 14px; }
+.step-top { display: flex; align-items: center; justify-content: space-between; align-self: stretch; margin-bottom: 6px; }
 .step-n {
-  display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%;
-  background: #FFFFFF; color: var(--navy); font-size: 15px; font-weight: 600; line-height: 1;
+  font-family: 'Instrument Serif', Georgia, 'Times New Roman', serif; font-weight: 400; font-size: 76px; line-height: 0.9;
+  letter-spacing: 0.01em; color: transparent; -webkit-text-stroke: 1.2px rgba(143, 211, 244, 0.75); font-variant-numeric: lining-nums;
 }
-.step h3 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 600; color: var(--on-dark); }
-.step-art { display: grid; place-items: center; min-height: 190px; }
-.step-art svg { display: block; height: 150px; width: auto; max-width: 100%; }
-/* the link sits at the bottom of the row, so the three links line up even when one step's text runs a line longer */
-.step-foot { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.step-icon { display: block; flex: none; width: 40px; height: 40px; color: var(--ice); }
+.step-t {
+  margin: 0; font-family: 'Instrument Serif', Georgia, 'Times New Roman', serif; font-weight: 400;
+  font-size: 34px; line-height: 1.04; letter-spacing: -0.005em; color: var(--on-dark);
+}
+.step-t .it { display: block; font-style: italic; color: var(--ice); }
 .step p { margin: 0; max-width: 340px; font-size: 17px; line-height: 1.5; color: var(--soft); }
-.step-link { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--on-dark); text-decoration: none; transition: color 350ms var(--ease); }
+.step-link { display: inline-flex; align-items: center; gap: 6px; margin-top: auto; padding-top: 4px; font-weight: 600; color: var(--on-dark); text-decoration: none; transition: color 350ms var(--ease); }
 .step-link svg { transition: transform 350ms var(--ease); }
 .step-link:hover { color: var(--ice); }
 .step-link:hover svg { transform: translateX(4px); }
+.h-shade, .h-device, .h-progress { display: none; }
 /* the frame rises in, then its columns fill in one after another (a fade only, so the lines stay put) */
 .anim .steps .step.reveal { transform: none; transition: opacity 900ms var(--ease); }
 .anim .steps .step.reveal:nth-child(1):not(.now) { transition-delay: 200ms; }
@@ -271,13 +285,72 @@ html:not(.anim) .dive-line, html:not(.anim) .scroll-hint { display: none; }
 .anim .steps .step.reveal:nth-child(3):not(.now) { transition-delay: 560ms; }
 .anim .steps .step.reveal.now { transition: none; }
 
-/* guarantee: the promise beside a white seal, between two thin lines */
+/* Pinned (.h-pin, set by site.js when the screen is big enough): the section is about four screens taller than its
+   stage (--h-run), which stays put while they are scrolled. site.js draws the laptop on the canvas, moves the heading
+   with the screen it starts on, and slides the steps (each sized to the laptop's screen: --sx, --sy, --sw, --sh). */
+.h-pin #how { height: calc(100lvh + var(--h-run, 300vh)); padding: 0; }
+.h-pin .h-stage { position: sticky; top: 0; height: 100vh; height: 100lvh; overflow: hidden; }
+/* the deep around the laptop: darker towards the edges, with a faint glow of light around it (fades in with the zoom) */
+.h-pin .h-shade {
+  display: block; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background:
+    radial-gradient(circle var(--gr, 760px) at 50% var(--gy, 44%), rgba(143, 211, 244, 0.1), rgba(143, 211, 244, 0) 100%),
+    radial-gradient(ellipse 75% 70% at 50% var(--gy, 44%), rgba(3, 12, 20, 0) 30%, rgba(3, 12, 20, 0.4) 72%, rgba(3, 12, 20, 0.7) 100%);
+}
+/* the laptop floats: a slow bob, on the compositor (the canvas is only redrawn when the view moves), only while the
+   section is on screen (.h-near) */
+.h-pin .h-device { display: block; position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.h-pin .h-near .h-device { animation: h-float 7.6s ease-in-out infinite alternate; }
+@keyframes h-float {
+  from { transform: translate3d(0, -3px, 0) rotate(-0.12deg); }
+  to { transform: translate3d(0, 4px, 0) rotate(0.14deg); }
+}
+.flat .h-device { animation: none; }
+.h-pin .h-wrap { position: absolute; inset: 0; display: block; max-width: none; margin: 0; padding: 0; }
+.h-pin .h-head {
+  position: absolute; left: 0; right: 0; top: 0; height: 100vh; height: 100svh; margin: 0 auto; padding: 0 24px; max-width: 900px;
+  justify-content: center; align-items: center; text-align: center; transform-origin: 50% 50%; will-change: transform, opacity;
+}
+.h-pin .h-head.reveal, .h-pin .steps.reveal, .h-pin .steps .step.reveal { opacity: 1; transform: none; transition: none; }
+.h-pin .steps { position: absolute; inset: 0; display: block; border: 0; border-radius: 0; background: none; }
+.h-pin .step {
+  position: absolute; left: var(--sx, 0); top: var(--sy, 0); width: var(--sw, 600px); height: var(--sh, 380px);
+  justify-content: center; gap: calc(var(--k, 1) * 16px); padding: 0 calc(var(--sw, 600px) * 0.085); border: 0;
+  opacity: 0; will-change: transform, opacity;
+}
+.h-pin .step + .step { border: 0; }
+.h-pin .step-top { margin-bottom: calc(var(--k, 1) * 4px); will-change: transform; }
+.h-pin .step-n { font-size: calc(var(--k, 1) * 92px); -webkit-text-stroke-width: 1.3px; }
+.h-pin .step-icon { width: calc(var(--k, 1) * 46px); height: calc(var(--k, 1) * 46px); }
+.h-pin .step-t { font-size: calc(var(--k, 1) * 46px); }
+.h-pin .step p { max-width: 30em; font-size: calc(var(--k, 1) * 18px); }
+.h-pin .step-link { margin-top: calc(var(--k, 1) * 4px); }
+.h-pin .h-progress {
+  display: flex; align-items: center; gap: 14px; position: absolute; left: 50%; top: var(--py, 90%); transform: translateX(-50%);
+  font-size: 13px; font-weight: 600; letter-spacing: 0.14em; color: var(--muted); font-variant-numeric: tabular-nums; opacity: 0;
+}
+.h-cur { color: var(--on-dark); }
+.h-line { position: relative; display: block; width: 168px; height: 1px; background: rgba(169, 195, 214, 0.28); overflow: hidden; }
+.h-line i { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: var(--ice); transform-origin: 0 50%; transform: scaleX(0); }
+/* a glide's flat page: the stage is one still screen, showing the laptop with the first step */
+.flat.h-pin #how { height: auto; }
+
+/* guarantee: the promise beside a silver coin. No lines above or below it: they made the coin's moves look crooked (Dima) */
 .guarantee {
   width: calc(100% - 48px); max-width: 1152px; margin: 24px auto; padding: 72px 0;
   display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 64px; align-items: center;
-  border-top: 1px solid rgba(169, 195, 214, 0.18); border-bottom: 1px solid rgba(169, 195, 214, 0.18);
 }
-.g-seal svg { display: block; width: 100%; height: auto; }
+/* The seal's box is the coin's place. The coin (.g-coin) sits on it and site.js moves it: from big in the middle of the
+   screen to here. Inside, either the 3D coin's canvas (.g-3d, once coin.js has loaded) or the flat seal, which turns over
+   to the logo on its back in plain CSS 3D. The canvas is 30% bigger than the coin, so a tilted coin isn't cut off. */
+.g-seal { position: relative; aspect-ratio: 1 / 1; }
+.g-coin { position: absolute; inset: 0; z-index: 3; transform-origin: 50% 50%; perspective: 1100px; }
+.g-flip { position: absolute; inset: 0; transform-style: preserve-3d; }
+.g-face { position: absolute; inset: 0; display: block; width: 100%; height: 100%; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.g-back { transform: rotateY(180deg); }
+.g-canvas { position: absolute; left: -15%; top: -15%; width: 130%; height: 130%; display: none; pointer-events: none; }
+.g-3d .g-canvas { display: block; }
+.g-3d .g-flip { visibility: hidden; }
 .anim .g-seal { opacity: 0; transform: rotate(-40deg) scale(0.86); transition: opacity 900ms var(--ease) 200ms, transform 1200ms var(--ease) 200ms; }
 .anim .reveal.in .g-seal { opacity: 1; transform: none; }
 .anim .reveal.now .g-seal { transition: none; }
@@ -286,6 +359,20 @@ html:not(.anim) .dive-line, html:not(.anim) .scroll-hint { display: none; }
 .g-body { margin: 0; max-width: 640px; font-size: 18px; color: var(--soft); }
 .g-act { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; margin-top: 10px; }
 .g-fine { margin: 0; max-width: 400px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+/* site.js runs the coin (.g-on on <html>): it turns the coin with the scroll, so the seal doesn't turn in as well */
+.g-on .g-seal { opacity: 1; transform: none; transition: none; }
+.g-on .g-coin, .g-on .g-flip { will-change: transform; }
+/* Pinned (.g-pin, when the whole section fits on the screen): the section is a screen taller than its stage, the stage
+   stays put while that extra screen is scrolled, and the promise starts hidden (site.js slides it up). The stage is as
+   tall as the large viewport, with the section centred in the small one, so nothing jumps when a phone's bars move. */
+.g-pin #guarantee { height: 210vh; height: calc(100lvh + 110svh); }
+.g-pin .g-stage {
+  position: sticky; top: 0; height: 100vh; height: 100lvh;
+  display: flex; flex-direction: column; justify-content: center; padding-bottom: calc(100lvh - 100svh);
+}
+.g-pin .guarantee { margin: 0 auto; }
+.g-pin .guarantee.reveal { opacity: 1; transform: none; transition: none; }
+.g-pin .g-in { opacity: 0; will-change: transform, opacity; }
 
 /* FAQ */
 .faq { max-width: 860px; margin: 0 auto; padding: 88px max(24px, env(safe-area-inset-right, 0px)) 40px max(24px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 32px; }
@@ -392,6 +479,71 @@ html:not(.anim) .dive-line, html:not(.anim) .scroll-hint { display: none; }
 .plain .btn { margin-top: 12px; }
 .page-plain .footer-in { border-top: 1px solid var(--line); padding-top: 32px; }
 
+/* ---------- the ads reel (site.js, with motion on): the row of ads becomes a ring of ads standing on a see-through
+   film strip, seen from a little above, with only its front in view. The film is drawn on a canvas behind the ads. ---------- */
+.reel { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.reel-view {
+  position: relative; width: 100vw; margin: 0 calc(50% - 50vw); height: var(--reel-h, 560px);
+  perspective: var(--reel-p, 1500px); perspective-origin: 50% var(--reel-po, 50%);
+  overflow: hidden; overflow: clip; touch-action: pan-y; cursor: grab;
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+  opacity: 0; transition: opacity 900ms var(--ease);
+}
+.reel-view.in { opacity: 1; }
+.reel-view.drag { cursor: grabbing; }
+.reel-view:focus-visible { outline-offset: -3px; }
+.reel-film { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.reel-ring { position: absolute; left: 50%; top: 0; width: 0; height: 0; transform-style: preserve-3d; }
+.reel-ring .ad {
+  position: absolute; margin: 0; transform-origin: 50% 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  box-shadow: 0 0 0 1px rgba(214, 236, 250, 0.08);
+  -webkit-box-reflect: below 2px linear-gradient(transparent 76%, rgba(255, 255, 255, 0.16));
+}
+.reel-ring .ad img { pointer-events: none; -webkit-user-drag: none; }
+.reel-shade { position: absolute; inset: 0; background: #04111C; opacity: 0; pointer-events: none; }
+.reel-nav { display: flex; align-items: center; gap: 16px; }
+.reel-btn {
+  display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border-radius: 50%;
+  border: 1px solid rgba(169, 195, 214, 0.32); background: rgba(12, 34, 50, 0.55); color: #FFFFFF; cursor: pointer;
+  transition: transform 350ms var(--ease), background-color 350ms var(--ease), border-color 350ms var(--ease);
+}
+.reel-btn:hover { transform: translateY(-2px); background: rgba(143, 211, 244, 0.14); border-color: rgba(143, 211, 244, 0.6); }
+.reel-btn:active { transform: scale(0.94); }
+.reel-count { min-width: 4.2em; text-align: center; font-size: 14px; font-weight: 500; letter-spacing: 0.08em; color: var(--muted); font-variant-numeric: tabular-nums; }
+#ads { overflow-x: clip; }
+
+/* ---------- a button glide's flat page (site.js): each pinned section is one still screen in its landing state, so the
+   glide is one smooth move over the finished page ---------- */
+.flat { overflow-anchor: none; }
+/* the dive: its photo from top to bottom, the camera at rest, no blur, the hero text and the closing line in place */
+.flat.anim .dive { height: auto; }
+.flat.anim .dive-stage { position: relative; height: var(--dive-flat, 100lvh); }
+.flat #dive-scene, .flat #dive-blur, .flat #hero, .flat #dive-line p, .flat #scroll-hint { animation: none !important; }
+.flat #dive-scene { transform: none !important; }
+.flat #dive-blur { opacity: 0 !important; }
+.flat #hero { opacity: 1 !important; transform: none !important; visibility: visible !important; pointer-events: auto !important; }
+.flat #dive-line { top: var(--dive-flat-line, 74svh) !important; }
+.flat #dive-line p { opacity: 1 !important; transform: none !important; }
+.flat #scroll-hint { opacity: 0 !important; }
+.flat.g-pin #guarantee { height: auto; }
+.flat .g-coin { transform: none !important; }
+.flat .g-in { opacity: 1 !important; transform: none !important; }
+/* a glide that starts in the middle of a pinned section cross-fades into the flat page first */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 220ms; animation-timing-function: var(--ease); }
+
+/* ---------- Book a call, always there: this button rises in at the bottom while the header is away (site.js),
+   from the end of the hero until Contact comes into view ---------- */
+.book-float {
+  position: fixed; z-index: 45;
+  right: max(24px, env(safe-area-inset-right, 0px)); bottom: max(24px, env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 12px 32px rgba(3, 12, 20, 0.5);
+  opacity: 0; visibility: hidden; transform: translateY(calc(100% + 32px));
+  transition: transform 450ms var(--ease), opacity 450ms var(--ease), visibility 0s linear 450ms, box-shadow 350ms var(--ease), filter 350ms var(--ease);
+}
+.book-float.on { opacity: 1; visibility: visible; transform: none; transition: transform 450ms var(--ease), opacity 450ms var(--ease), visibility 0s, box-shadow 350ms var(--ease), filter 350ms var(--ease); }
+.book-float.on:hover { transform: translateY(-2px); box-shadow: 0 16px 36px rgba(3, 12, 20, 0.55); }
+.book-float.on:active { transform: scale(0.97); }
+
 /* ---------- reveal on scroll (content stays visible without JavaScript or with reduced motion) ---------- */
 .anim .reveal { opacity: 0; transform: translateY(56px); transition: opacity 1000ms var(--ease), transform 1000ms var(--ease); }
 .anim .reveal.in { opacity: 1; transform: none; }
@@ -437,11 +589,12 @@ html:not(.anim) .dive-line, html:not(.anim) .scroll-hint { display: none; }
   .b-arcteryx { height: 18px; }
   .b-nike { height: 25px; }
   .b-adidas { height: 34px; }
-  .steps { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; border-radius: 20px; }
-  .step { grid-row: auto; display: flex; flex-direction: column; gap: 22px; padding: 28px 24px; }
+  .steps { grid-template-columns: minmax(0, 1fr); border-radius: 20px; }
+  .step { gap: 16px; padding: 28px 24px 30px; }
   .step + .step { border-left: 0; border-top: 1px solid rgba(169, 195, 214, 0.22); }
-  .step-art { min-height: 0; }
-  .step-art svg { height: 120px; }
+  .step-n { font-size: 64px; }
+  .step-icon { width: 34px; height: 34px; }
+  .step-t { font-size: 32px; }
   .anim .steps .step.reveal:nth-child(n):not(.now) { transition-delay: 0ms; }
   .guarantee { grid-template-columns: 1fr; gap: 28px; padding: 48px 0; }
   .g-seal { width: 128px; }
