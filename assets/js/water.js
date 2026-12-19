@@ -89,6 +89,13 @@
     p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
     return fract(sin(p) * 43758.5453);
   }
+  float hash1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  // Smooth noise, for the slow patches of brighter and darker water.
+  float vnoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash1(i), hash1(i + vec2(1.0, 0.0)), u.x), mix(hash1(i + vec2(0.0, 1.0)), hash1(i + vec2(1.0, 1.0)), u.x), u.y);
+  }
   // Thin bright lines where light cells meet, from moving Voronoi cells.
   float cells(vec2 p, float t) {
     vec2 g = floor(p), f = fract(p);
@@ -131,11 +138,21 @@
     float focus = clamp(-lap * 4.0, -1.0, 1.0);
     vec3 hv = normalize(normalize(vec3(-0.35, 0.55, 1.0)) + vec3(0.0, 0.0, 1.0));
     float glint = pow(max(dot(n, hv), 0.0), 260.0) * clamp(length(grad) * 30.0, 0.0, 1.0);
-    // stronger nearer the surface (towards Contact); in and out over the deep part's ends
+    // The light comes in patches that drift slowly, so the net is never the same all over.
+    float blot = vnoise(q / 640.0 + vec2(t * 0.021, -t * 0.013)) * 0.6 + vnoise(q / 290.0 - vec2(t * 0.03, t * 0.017)) * 0.4;
+    c *= mix(0.25, 1.0, smoothstep(0.3, 0.72, blot));
+    // Brightest just below the surface (after the dive) and again rising towards Contact, dimmest in the middle;
+    // in and out over the deep part's ends.
     float depth = clamp((y - uDeep.x) / max(uDeep.y - uDeep.x, 1.0), 0.0, 1.0);
     float edge = smoothstep(0.0, 260.0, y - uDeep.x) * (1.0 - smoothstep(-300.0, 0.0, y - uDeep.y));
-    float amb = mix(0.05, 0.1, depth);
-    float light = (amb * c + 0.14 * clamp(side, 0.0, 1.0) + 0.07 * max(focus, 0.0) + 0.45 * glint) * edge;
+    float lift = 1.0 - 4.0 * depth * (1.0 - depth);
+    float amb = mix(0.035, 0.085, lift);
+    // Shafts of light slanting down from the surface, like the photo above them, fading with depth.
+    float sx = px.x + (y - uDeep.x) * 0.38;
+    float shaft = 0.5 + 0.5 * sin(sx / 64.0 + 2.2 * sin(sx / 251.0 + t * 0.17) + t * 0.11);
+    shaft = shaft * shaft * shaft * shaft * (0.55 + 0.45 * sin(sx / 29.0 - t * 0.23));
+    shaft *= exp(-max(y - uDeep.x, 0.0) / 1100.0) * smoothstep(0.0, 600.0, y - uDeep.x + 200.0);
+    float light = (amb * c + 0.065 * shaft + 0.14 * clamp(side, 0.0, 1.0) + 0.07 * max(focus, 0.0) + 0.45 * glint) * edge;
     float dark = (0.07 * clamp(-side, 0.0, 1.0) + 0.03 * max(-focus, 0.0)) * edge;
     vec3 tint = vec3(0.62, 0.84, 0.96);
     o = vec4(tint * light, dark);
