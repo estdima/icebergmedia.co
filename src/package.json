@@ -1,0 +1,12 @@
+{
+  "name": "icebergmedia-3d",
+  "private": true,
+  "description": "Builds the 3D parts of icebergmedia.co (assets/js/coin.js) from three.js. Run: npm install && npm run build",
+  "scripts": {
+    "build": "esbuild coin.js --bundle --minify --format=esm --target=es2020 --legal-comments=none --outfile=../assets/js/coin.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.187.0"
+  }
+}

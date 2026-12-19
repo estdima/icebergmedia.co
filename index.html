@@ -234,28 +234,47 @@
       </div>
     </section>
 
-    <!-- 4. Guarantee: a white seal beside the promise, between two thin lines -->
+    <!-- 4. Guarantee: a silver coin beside the promise, between two thin lines. With motion on, the section is pinned for
+         about a screen while the coin turns over from the middle of the screen to its place on the left, and the promise
+         slides up beside it (site.js). The coin is 3D (assets/js/coin.js, built with three.js from src/); until that has
+         loaded, or without WebGL, the same moves play with the flat seal (front) and the logo (back) below. -->
     <section id="guarantee" tabindex="-1" aria-labelledby="guarantee-title">
-      <div class="guarantee reveal">
-        <div class="g-seal" aria-hidden="true">
-          <svg viewBox="-10 -10 220 220" focusable="false">
-            <defs><path id="g-ring" d="M100 100m-71 0a71 71 0 1 1 142 0a71 71 0 1 1-142 0"/></defs>
-            <circle cx="100" cy="100" r="107" fill="none" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="1.2" stroke-dasharray="1.5 5" stroke-linecap="round"/>
-            <circle cx="100" cy="100" r="98" fill="#FFFFFF"/>
-            <circle cx="100" cy="100" r="89" fill="none" stroke="#0C2232" stroke-opacity="0.22" stroke-width="1.2"/>
-            <circle cx="100" cy="100" r="56" fill="none" stroke="#3A6F94" stroke-opacity="0.45" stroke-width="1.2"/>
-            <text font-size="12.5" font-weight="600" letter-spacing="2.6" fill="#0C2232"><textPath href="#g-ring" xlink:href="#g-ring" textLength="440" lengthAdjust="spacing">RESULTS GUARANTEE • RESULTS GUARANTEE •</textPath></text>
-            <text x="100" y="113" text-anchor="middle" font-size="54" font-weight="600" fill="#0C2232">3</text>
-            <text x="100" y="134" text-anchor="middle" font-size="11" font-weight="600" letter-spacing="2.4" fill="#3A6F94">MONTHS</text>
-          </svg>
-        </div>
-        <div class="g-text">
-          <span class="eyebrow">Our guarantee</span>
-          <h2 class="h2 g-title" id="guarantee-title">Beat your current performance in 3&nbsp;months, or we refund our fees.</h2>
-          <p class="g-body">Before we start, we record how your ads perform right now. If we don't beat that within 3 months of working together, we refund our fees in full.</p>
-          <div class="g-act">
-            <a class="btn btn-ice" href="#book" data-scroll>Book a call</a>
-            <p class="g-fine">The refund covers our fees, not your ad spend. The guarantee applies when you commit to the first 3 months.</p>
+      <div class="g-stage" id="g-stage">
+        <div class="guarantee reveal">
+          <div class="g-seal" aria-hidden="true">
+            <div class="g-coin" id="g-coin">
+              <div class="g-flip" id="g-flip">
+                <svg class="g-face g-front" viewBox="-10 -10 220 220" focusable="false">
+                  <defs><path id="g-ring" d="M100 100m-71 0a71 71 0 1 1 142 0a71 71 0 1 1-142 0"/></defs>
+                  <circle cx="100" cy="100" r="107" fill="none" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="1.2" stroke-dasharray="1.5 5" stroke-linecap="round"/>
+                  <circle cx="100" cy="100" r="98" fill="#FFFFFF"/>
+                  <circle cx="100" cy="100" r="89" fill="none" stroke="#0C2232" stroke-opacity="0.22" stroke-width="1.2"/>
+                  <circle cx="100" cy="100" r="56" fill="none" stroke="#3A6F94" stroke-opacity="0.45" stroke-width="1.2"/>
+                  <text font-size="12.5" font-weight="600" letter-spacing="2.6" fill="#0C2232"><textPath href="#g-ring" xlink:href="#g-ring" textLength="440" lengthAdjust="spacing">RESULTS GUARANTEE • RESULTS GUARANTEE •</textPath></text>
+                  <text x="100" y="113" text-anchor="middle" font-size="54" font-weight="600" fill="#0C2232">3</text>
+                  <text x="100" y="134" text-anchor="middle" font-size="11" font-weight="600" letter-spacing="2.4" fill="#3A6F94">MONTHS</text>
+                </svg>
+                <svg class="g-face g-back" viewBox="-10 -10 220 220" focusable="false">
+                  <defs><path id="g-ring-b" d="M100 100m-71 0a71 71 0 1 1 142 0a71 71 0 1 1-142 0"/></defs>
+                  <circle cx="100" cy="100" r="107" fill="none" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="1.2" stroke-dasharray="1.5 5" stroke-linecap="round"/>
+                  <circle cx="100" cy="100" r="98" fill="#FFFFFF"/>
+                  <circle cx="100" cy="100" r="89" fill="none" stroke="#0C2232" stroke-opacity="0.22" stroke-width="1.2"/>
+                  <circle cx="100" cy="100" r="56" fill="none" stroke="#3A6F94" stroke-opacity="0.45" stroke-width="1.2"/>
+                  <text font-size="12.5" font-weight="600" letter-spacing="2.6" fill="#0C2232"><textPath href="#g-ring-b" xlink:href="#g-ring-b" textLength="440" lengthAdjust="spacing">ICEBERG MEDIA • ICEBERG MEDIA •</textPath></text>
+                  <g transform="translate(100 100) scale(1.03) translate(-60 -51.5)"><polygon points="36,66 50,42 56,48 62,10 74,38 84,66" fill="#0C2232"/><polygon points="40,72 80,72 73,87 60,93 47,87" fill="#3A6F94"/></g>
+                </svg>
+              </div>
+              <canvas class="g-canvas" id="g-canvas" width="0" height="0"></canvas>
+            </div>
+          </div>
+          <div class="g-text">
+            <span class="eyebrow g-in">Our guarantee</span>
+            <h2 class="h2 g-title g-in" id="guarantee-title">Beat your current performance in 3&nbsp;months, or we refund our fees.</h2>
+            <p class="g-body g-in">Before we start, we record how your ads perform right now. If we don't beat that within 3 months of working together, we refund our fees in full.</p>
+            <div class="g-act g-in">
+              <a class="btn btn-ice" href="#book" data-scroll>Book a call</a>
+              <p class="g-fine">The refund covers our fees, not your ad spend. The guarantee applies when you commit to the first 3 months.</p>
+            </div>
           </div>
         </div>
       </div>

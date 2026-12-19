@@ -173,18 +173,14 @@ html:not(.anim) .dive-line, html:not(.anim) .scroll-hint { display: none; }
   position: relative;
   isolation: isolate;
 }
-/* Bubbles (drawn in Figma, placed by site.js) in the empty spots, behind everything. They rise a little faster
-   than the page: --k is the extra speed, so a bubble is exactly where site.js put it when it is mid-screen. */
-.bubbles { position: absolute; inset: 0; z-index: -1; overflow: clip; pointer-events: none; }
-.bubble { position: absolute; display: block; width: var(--s); height: var(--s); opacity: var(--o); }
-.anim .bubble { will-change: transform; }
-@supports (animation-timeline: view()) {
-  .anim .bubble { animation: bubble-rise linear both; animation-timeline: view(); }
+/* The water (assets/js/water.js): a canvas fixed to the screen behind the deep sections (z-index -1 inside .deep, so
+   above its background and below its content). It only draws while the deep part is on screen, and the water fades
+   out at the deep part's ends. It fades in once drawn. */
+.water {
+  position: fixed; left: 0; top: 0; z-index: -1; display: block; width: 100%; height: 100vh; height: 100lvh;
+  pointer-events: none; opacity: 0; transition: opacity 1200ms var(--ease);
 }
-@keyframes bubble-rise {
-  from { transform: translate3d(0, calc(var(--k) * (50vh + var(--s) / 2)), 0); }
-  to { transform: translate3d(0, calc(var(--k) * (-50vh - var(--s) / 2)), 0); }
-}
+.water.in { opacity: 1; }
 .section { padding: 88px 0; }
 #ads, #how, #guarantee, #faq { scroll-margin-top: 72px; }
 .stack { display: flex; flex-direction: column; gap: 40px; }
@@ -271,13 +267,23 @@ html:not(.anim) .dive-line, html:not(.anim) .scroll-hint { display: none; }
 .anim .steps .step.reveal:nth-child(3):not(.now) { transition-delay: 560ms; }
 .anim .steps .step.reveal.now { transition: none; }
 
-/* guarantee: the promise beside a white seal, between two thin lines */
+/* guarantee: the promise beside a silver coin, between two thin lines */
 .guarantee {
   width: calc(100% - 48px); max-width: 1152px; margin: 24px auto; padding: 72px 0;
   display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 64px; align-items: center;
   border-top: 1px solid rgba(169, 195, 214, 0.18); border-bottom: 1px solid rgba(169, 195, 214, 0.18);
 }
-.g-seal svg { display: block; width: 100%; height: auto; }
+/* The seal's box is the coin's place. The coin (.g-coin) sits on it and site.js moves it: from big in the middle of the
+   screen to here. Inside, either the 3D coin's canvas (.g-3d, once coin.js has loaded) or the flat seal, which turns over
+   to the logo on its back in plain CSS 3D. The canvas is 30% bigger than the coin, so a tilted coin isn't cut off. */
+.g-seal { position: relative; aspect-ratio: 1 / 1; }
+.g-coin { position: absolute; inset: 0; z-index: 3; transform-origin: 50% 50%; perspective: 1100px; }
+.g-flip { position: absolute; inset: 0; transform-style: preserve-3d; }
+.g-face { position: absolute; inset: 0; display: block; width: 100%; height: 100%; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.g-back { transform: rotateY(180deg); }
+.g-canvas { position: absolute; left: -15%; top: -15%; width: 130%; height: 130%; display: none; pointer-events: none; }
+.g-3d .g-canvas { display: block; }
+.g-3d .g-flip { visibility: hidden; }
 .anim .g-seal { opacity: 0; transform: rotate(-40deg) scale(0.86); transition: opacity 900ms var(--ease) 200ms, transform 1200ms var(--ease) 200ms; }
 .anim .reveal.in .g-seal { opacity: 1; transform: none; }
 .anim .reveal.now .g-seal { transition: none; }
@@ -286,6 +292,20 @@ html:not(.anim) .dive-line, html:not(.anim) .scroll-hint { display: none; }
 .g-body { margin: 0; max-width: 640px; font-size: 18px; color: var(--soft); }
 .g-act { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; margin-top: 10px; }
 .g-fine { margin: 0; max-width: 400px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+/* site.js runs the coin (.g-on on <html>): it turns the coin with the scroll, so the seal doesn't turn in as well */
+.g-on .g-seal { opacity: 1; transform: none; transition: none; }
+.g-on .g-coin, .g-on .g-flip { will-change: transform; }
+/* Pinned (.g-pin, when the whole section fits on the screen): the section is a screen taller than its stage, the stage
+   stays put while that extra screen is scrolled, and the promise starts hidden (site.js slides it up). The stage is as
+   tall as the large viewport, with the section centred in the small one, so nothing jumps when a phone's bars move. */
+.g-pin #guarantee { height: 210vh; height: calc(100lvh + 110svh); }
+.g-pin .g-stage {
+  position: sticky; top: 0; height: 100vh; height: 100lvh;
+  display: flex; flex-direction: column; justify-content: center; padding-bottom: calc(100lvh - 100svh);
+}
+.g-pin .guarantee { margin: 0 auto; }
+.g-pin .guarantee.reveal { opacity: 1; transform: none; transition: none; }
+.g-pin .g-in { opacity: 0; will-change: transform, opacity; }
 
 /* FAQ */
 .faq { max-width: 860px; margin: 0 auto; padding: 88px max(24px, env(safe-area-inset-right, 0px)) 40px max(24px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 32px; }

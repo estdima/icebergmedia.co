@@ -10,6 +10,7 @@
   const CONTACT_EMAIL = 'dimitrius@icebergmedia.co';
 
   const root = document.documentElement;
+  const HERE = (document.currentScript && document.currentScript.src) || location.href; // coin.js and water.js sit beside this file
   const $ = (id) => document.getElementById(id);
   const clamp = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
   const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2); // accelerate, then decelerate
@@ -363,7 +364,6 @@
       const ms = Math.min(plan.dur, now - t0);
       window.scrollTo(0, plan.at(ms));
       syncDive(); // the dive's frame for exactly this position, painted together with it
-      syncBubbles();
       if (ms < plan.dur) requestAnimationFrame(step);
       else {
         gliding = false;
@@ -390,7 +390,9 @@
     // Sections land just below the fixed header; Contact starts with its own sky band, so it lands at the top.
     const header = document.querySelector('.site-header');
     const offset = el && id !== 'book' && header ? header.offsetHeight : 0;
-    const end = el ? Math.max(0, Math.min(maxScroll(), el.getBoundingClientRect().top + start - offset)) : 0;
+    let end = el ? Math.max(0, Math.min(maxScroll(), el.getBoundingClientRect().top + start - offset)) : 0;
+    // The guarantee is pinned while its coin turns over: land where that has finished, so the whole promise is there.
+    if (id === 'guarantee' && coin.pinned) end = Math.min(maxScroll(), coin.top + coin.total);
     const done = () => {
       landNav();
       if (el) el.focus({ preventScroll: true });
@@ -538,133 +540,297 @@
     measure();
   }
 
-  /* ------------------------------------------------------------------ bubbles */
+  /* ------------------------------------------------------------------ WebGL: the water and the coin */
 
-  // A few faint bubbles in the empty spots of the deep. Each sits beside an element: x and y are fractions of that
-  // element's box, dx and dy pixels added to that, s the size. min and max are the screen widths it shows at.
-  // Bigger bubbles are a little brighter and rise a little faster, as if nearer.
-  const BUBBLES = [
-    // beside the Sample ads heading
-    { el: '#ads .section-head', x: 1, y: 0.45, dx: -170, s: 48, min: 900 },
-    { el: '#ads .section-head', x: 1, y: 0.62, dx: -48, s: 36, min: 761, max: 899 },
-    { el: '#ads .section-head', x: 1, y: 0.95, dx: -280, s: 18, min: 761 },
-    { el: '#ads .section-head', x: 1, y: 0.05, dx: -70, s: 11, min: 761 },
-    // in the margins beside the row of ads
-    { el: '#ads .ads-row', x: 0, y: 0.2, dx: -64, s: 26, min: 1360 },
-    { el: '#ads .ads-row', x: 0, y: 0.62, dx: -70, s: 30, min: 1360 },
-    { el: '#ads .ads-row', x: 0, y: 0.8, dx: -40, s: 12, min: 1360 },
-    { el: '#ads .ads-row', x: 1, y: 0.15, dx: 62, s: 22, min: 1360 },
-    { el: '#ads .ads-row', x: 1, y: 0.5, dx: 70, s: 34, min: 1360 },
-    { el: '#ads .ads-row', x: 1, y: 0.68, dx: 48, s: 13, min: 1360 },
-    // the open water between the ads and How it works
-    { el: '#how', x: 0.34, dy: 14, s: 18, min: 761 },
-    { el: '#how', x: 0.6, dy: 58, s: 10, min: 761 },
-    // beside the How it works heading
-    { el: '#how .section-head', x: 1, y: 0.3, dx: -260, s: 40, min: 900 },
-    { el: '#how .section-head', x: 1, y: 0.4, dx: -120, s: 34, min: 761, max: 899 },
-    { el: '#how .section-head', x: 1, y: -0.4, dx: -150, s: 15, min: 761 },
-    // under the three steps
-    { el: '#how', x: 0.9, y: 1, dy: -50, s: 22, min: 761 },
-    { el: '#how', x: 0.55, y: 1, dy: -28, s: 10, min: 761 },
-    // above the guarantee seal
-    { el: '#guarantee .g-seal', x: 0.8, dy: -56, s: 20, min: 1200 },
-    // right of the guarantee's small print
-    { el: '#guarantee .g-act', x: 1, y: 0.2, dx: -110, s: 30, min: 1200 },
-    // beside the FAQ heading (tablets), then both sides of the FAQ
-    { el: '#faq .section-head', x: 1, y: 0.3, dx: -150, s: 26, min: 761, max: 1279 },
-    { el: '#faq', x: 0, dy: 250, dx: -150, s: 54, min: 1280 },
-    { el: '#faq', x: 0, dy: 380, dx: -62, s: 20, min: 1280 },
-    { el: '#faq', x: 0, dy: 150, dx: -175, s: 12, min: 1280 },
-    { el: '#faq', x: 0, dy: 500, dx: -100, s: 16, min: 1280 },
-    { el: '#faq', x: 1, dy: 330, dx: 130, s: 34, min: 1280 },
-    { el: '#faq', x: 1, dy: 210, dx: 170, s: 14, min: 1280 },
-    { el: '#faq', x: 1, dy: 470, dx: 80, s: 20, min: 1280 },
-    // phones: the gaps beside short lines and drawings
-    { el: '#ads .section-head', x: 1, dy: 0, dx: -34, s: 22, max: 760 },
-    { el: '#how', x: 0.5, dy: -40, s: 10, max: 760 },
-    { el: '#how', x: 1, dy: 60, dx: -70, s: 30, max: 760 },
-    { el: '#how', x: 0, dy: 30, dx: 120, s: 12, max: 760 },
-    { el: '#ads .brands', x: 0, y: 0, dx: 26, dy: 22, s: 14, max: 760 },
-    { el: '#how', x: 0.22, y: 1, dy: -46, s: 24, max: 760 },
-    { el: '#how', x: 0.5, y: 1, dy: -20, s: 11, max: 760 },
-    { el: '#guarantee', x: 0.8, dy: -50, s: 18, max: 760 },
-    { el: '#guarantee .g-seal', x: 1, y: 0.4, dx: 110, s: 34, max: 760 },
-    { el: '#guarantee .g-seal', x: 1, y: 0.9, dx: 175, s: 12, max: 760 },
-    { el: '#faq', x: 0.3, dy: 40, s: 16, max: 760 },
-    { el: '#faq .section-head', x: 1, dy: -4, dx: -44, s: 20, max: 760 },
-  ];
+  // Whether this device gets the WebGL parts: WebGL 2 on a real graphics card, motion allowed, and no data saver.
+  // Without a graphics card (some old PCs, and the robots that test page speed) WebGL is drawn by the processor, very
+  // slowly, so those keep the plain page: navy water, the flat seal. Add ?gl to the address to force WebGL on for tests.
+  let gpuOk = null;
+  function gpu() {
+    if (gpuOk !== null) return gpuOk;
+    gpuOk = false;
+    try {
+      if (/[?&]gl(=|&|$)/.test(location.search)) return (gpuOk = true);
+      if (reduce) return false;
+      const net = navigator.connection;
+      if (net && net.saveData) return false;
+      const c = document.createElement('canvas');
+      const ctx = c.getContext('webgl2');
+      if (!ctx) return false;
+      const dbg = ctx.getExtension('WEBGL_debug_renderer_info');
+      const name = dbg ? String(ctx.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
+      const lose = ctx.getExtension('WEBGL_lose_context');
+      if (lose) lose.loseContext();
+      gpuOk = !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+    } catch (e) {
+      gpuOk = false;
+    }
+    return gpuOk;
+  }
 
-  // Draws the bubbles' rise for the current scroll position, where CSS can't (browsers without scroll timelines).
-  let syncBubbles = () => {};
+  // Runs fn once the page has loaded and the browser is idle (or after `ms` at the latest).
+  function whenIdle(fn, ms) {
+    const go = () => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: ms }) : setTimeout(fn, 600));
+    if (document.readyState === 'complete') go();
+    else window.addEventListener('load', go);
+  }
 
-  function initBubbles() {
+  // The water (assets/js/water.js): loaded once the page is idle, or as soon as the deep part comes near the screen.
+  function initWater() {
     const deep = document.querySelector('.deep');
-    if (!deep || !deep.querySelector('#ads')) return;
-    const layer = document.createElement('div');
-    layer.className = 'bubbles';
-    layer.setAttribute('aria-hidden', 'true');
-    const list = BUBBLES.map((b) => {
-      const img = document.createElement('img');
-      img.className = 'bubble';
-      img.src = 'assets/img/bubble.svg';
-      img.alt = '';
-      img.decoding = 'async';
-      const t = Math.min(1, b.s / 56);
-      img.style.setProperty('--s', b.s + 'px');
-      img.style.setProperty('--o', (0.16 + 0.16 * t).toFixed(3));
-      img.style.setProperty('--k', (0.18 + 0.32 * t).toFixed(3)); // 1.18 to 1.5 times the page's speed
-      layer.appendChild(img);
-      return { b, img, k: 0.18 + 0.32 * t, cy: 0, on: false };
-    });
-    deep.insertBefore(layer, deep.firstChild);
+    if (!deep || !root.classList.contains('anim')) return;
+    let asked = false;
+    const load = () => {
+      if (asked || !gpu()) return;
+      asked = true;
+      const sc = document.createElement('script');
+      sc.src = new URL('water.js', HERE).href;
+      sc.async = true;
+      document.head.appendChild(sc);
+    };
+    whenIdle(load, 3000);
+    if ('IntersectionObserver' in window) {
+      const io2 = new IntersectionObserver((en) => {
+        if (en[en.length - 1].isIntersecting) {
+          io2.disconnect();
+          load();
+        }
+      }, { rootMargin: '60% 0px 60% 0px' });
+      io2.observe(deep);
+    }
+  }
 
-    // Layout position inside .deep (offsets ignore the fade-ins' transforms).
-    const offsetIn = (el) => {
-      let x = 0, y = 0;
-      for (let n = el; n && n !== deep; n = n.offsetParent) {
+  /* ------------------------------------------------------------------ the guarantee coin */
+
+  // With motion on, the guarantee section is pinned for about a screen (.g-pin in site.css). Over that scroll the coin
+  // starts big in the middle of the screen and turns over once while it moves to its place on the left, then the
+  // promise slides up beside it, one part after another. The coin tilts towards the mouse (on touch screens it sways a
+  // little by itself). A coin that has just been scrolled to keeps moving for a moment (85 ms smoothing), so wheel
+  // steps don't make it jump. Where the screen is too short to hold the whole section (small phones), it isn't pinned:
+  // the coin stays in its place and turns over while the section scrolls in.
+  // The 3D coin is assets/js/coin.js (three.js, ~140 KB), loaded once the page is idle. Until then, or without WebGL,
+  // the same moves play with the flat seal, which shows the logo on its back as it turns.
+  const coin = { on: false, pinned: false, top: 0, stageTop: 0, total: 0 };
+
+  function initCoin() {
+    const sec = $('guarantee');
+    const stage = $('g-stage');
+    const holder = $('g-coin');
+    const flip = $('g-flip');
+    const canvas = $('g-canvas');
+    if (!sec || !stage || !holder || !flip || !root.classList.contains('anim')) return;
+    const box = sec.querySelector('.guarantee');
+    const seal = sec.querySelector('.g-seal');
+    const parts = Array.from(sec.querySelectorAll('.g-in'));
+    coin.on = true;
+    root.classList.add('g-on');
+
+    const probe = document.createElement('div'); // the small viewport's height (svh), as in the dive
+    probe.setAttribute('aria-hidden', 'true');
+    probe.style.cssText = 'position:absolute;left:0;top:0;width:1px;height:100vh;height:100svh;visibility:hidden;pointer-events:none';
+    stage.appendChild(probe);
+
+    let M = { H: window.innerHeight, dx: 0, dy: 0, ax: 0, ay: 0, big: 1, size: 216 };
+    let gl = null; // the 3D coin, once loaded
+    let px = 0; // its canvas size in device pixels
+
+    const docTop = (el) => {
+      let y = 0;
+      for (let n = el; n; n = n.offsetParent) y += n.offsetTop;
+      return y;
+    };
+    const offsetIn = (el, anc) => {
+      let x = 0;
+      let y = 0;
+      for (let n = el; n && n !== anc; n = n.offsetParent) {
         x += n.offsetLeft;
         y += n.offsetTop;
       }
       return { x, y };
     };
-    const place = () => {
-      const w = window.innerWidth;
-      const deepTop = deep.getBoundingClientRect().top + window.scrollY;
-      list.forEach((o) => {
-        const b = o.b;
-        const el = deep.querySelector(b.el);
-        o.on = !!el && (!b.min || w >= b.min) && (!b.max || w <= b.max);
-        o.img.style.display = o.on ? '' : 'none';
-        if (!o.on) return;
-        const at = offsetIn(el);
-        const cx = at.x + (b.x || 0) * el.offsetWidth + (b.dx || 0);
-        const cy = at.y + (b.y || 0) * el.offsetHeight + (b.dy || 0);
-        o.img.style.left = (cx - b.s / 2).toFixed(1) + 'px';
-        o.img.style.top = (cy - b.s / 2).toFixed(1) + 'px';
-        o.cy = deepTop + cy;
-      });
-      syncBubbles();
-    };
 
-    // Browsers with scroll timelines rise the bubbles in CSS, on the compositor; the rest get it here, per frame.
-    const css = !!(window.CSS && CSS.supports && CSS.supports('animation-timeline: view()'));
-    if (root.classList.contains('anim') && !css) {
-      syncBubbles = () => {
-        const mid = window.scrollY + window.innerHeight / 2;
-        list.forEach((o) => {
-          if (o.on) o.img.style.transform = 'translate3d(0,' + (o.k * (o.cy - mid)).toFixed(1) + 'px,0)';
-        });
-      };
-      let raf = 0;
-      window.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; syncBubbles(); }); }, { passive: true });
+    function sizeCanvas() {
+      if (!gl) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const want = Math.min(1600, Math.round(holder.offsetWidth * 1.3 * (coin.pinned ? M.big : 1) * dpr));
+      if (want > 0 && want !== px) {
+        px = want;
+        gl.size(px, px);
+      }
     }
 
+    function measure() {
+      const H = probe.offsetHeight || window.innerHeight;
+      const pin = box.offsetHeight <= H - 24;
+      if (pin !== coin.pinned) {
+        coin.pinned = pin;
+        root.classList.toggle('g-pin', pin);
+        if (!pin) {
+          parts.forEach((el) => { el.style.opacity = ''; el.style.transform = ''; });
+          holder.style.transform = '';
+        }
+      }
+      coin.top = docTop(sec);
+      coin.stageTop = docTop(stage);
+      coin.total = Math.max(1, sec.offsetHeight - stage.offsetHeight);
+      const size = seal.offsetWidth || 216;
+      const at = offsetIn(seal, stage);
+      const W = stage.clientWidth;
+      M = {
+        H,
+        size,
+        dx: W / 2 - (at.x + size / 2),
+        dy: H / 2 - (at.y + size / 2),
+        ax: at.x + size / 2, // the coin's centre in its place, in the stage
+        ay: at.y + size / 2,
+        big: Math.max(1, Math.min(1.2, (0.86 * Math.min(W, H)) / size)), // a little bigger in the middle, hardly noticeable
+      };
+      sizeCanvas();
+    }
+
+    // Scroll progress: through the pinned screen, or (not pinned) from the section's top entering the screen until it
+    // is 30% down from the top.
+    const target = () => {
+      const y = window.scrollY;
+      if (coin.pinned) return clamp((y - coin.top) / coin.total);
+      return clamp((y + M.H - coin.top) / (0.7 * M.H));
+    };
+    const sine = (t) => 0.5 - 0.5 * Math.cos(Math.PI * t);
+
+    let spin = 0;
+    function place(q) {
+      if (coin.pinned) {
+        const m = ease(clamp((q - 0.04) / 0.58)); // 0 = big in the middle, 1 = in its place
+        const k = 1 - m;
+        holder.style.transform = 'translate3d(' + (M.dx * k).toFixed(1) + 'px,' + (M.dy * k).toFixed(1) + 'px,0) scale(' + (1 + (M.big - 1) * k).toFixed(4) + ')';
+        parts.forEach((el, i) => {
+          const t = ease(clamp((q - 0.36 - 0.07 * i) / 0.3));
+          el.style.opacity = t.toFixed(3);
+          el.style.transform = t >= 1 ? '' : 'translate3d(0,' + (64 * (1 - t)).toFixed(1) + 'px,0)';
+        });
+        spin = 2 * Math.PI * sine(clamp((q - 0.04) / 0.62));
+      } else {
+        spin = 2 * Math.PI * sine(q);
+      }
+    }
+
+    // Tilt towards the mouse: a spring follows the aim, so the coin eases after the pointer.
+    let mx = null;
+    let my = null;
+    window.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+      mx = e.clientX;
+      my = e.clientY;
+      wake();
+    }, { passive: true });
+    document.addEventListener('mouseleave', () => { mx = null; my = null; });
+
+    let tx = 0;
+    let ty = 0;
+    let vx = 0;
+    let vy = 0;
+    let q = -1;
+    let last = 0;
+    let raf = 0;
+    let near = false;
+
+    function frame(now) {
+      raf = 0;
+      const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
+      last = now;
+      const t = target();
+      if (q < 0 || gliding) q = t;
+      else q += (t - q) * (1 - Math.exp(-dt / 0.085));
+      if (Math.abs(t - q) < 0.0004) q = t;
+      place(q);
+
+      let ax;
+      let ay;
+      if (mx !== null) {
+        // Where the coin is on screen, from the measurements (no layout reads in a frame): the stage scrolls in, stays
+        // put while pinned, then scrolls on; the coin is k of the way back from its place to the middle.
+        const y = window.scrollY;
+        const stageTop = coin.pinned ? Math.max(coin.top - y, Math.min(0, coin.top + coin.total - y)) : coin.stageTop - y;
+        const k = coin.pinned ? 1 - ease(clamp((q - 0.04) / 0.58)) : 0;
+        const reach = 0.55 * Math.max(window.innerWidth, window.innerHeight);
+        ay = 0.5 * Math.tanh((1.6 * (mx - (M.ax + M.dx * k))) / reach);
+        ax = 0.36 * Math.tanh((1.6 * (my - (stageTop + M.ay + M.dy * k))) / reach);
+      } else {
+        ay = 0.17 * Math.sin(now / 1700); // no mouse: a slow sway
+        ax = 0.07 * Math.sin(now / 2300 + 1);
+      }
+      const w = 8; // spring stiffness (critically damped)
+      vx += (w * w * (ax - tx) - 2 * w * vx) * dt;
+      vy += (w * w * (ay - ty) - 2 * w * vy) * dt;
+      tx += vx * dt;
+      ty += vy * dt;
+
+      if (gl) gl.draw(spin, tx, ty);
+      else flip.style.transform = 'rotateX(' + (-tx).toFixed(4) + 'rad) rotateY(' + (spin + ty).toFixed(4) + 'rad)';
+      if (near && !document.hidden) raf = requestAnimationFrame(frame);
+    }
+    function wake() {
+      if (near && !raf) {
+        last = 0;
+        raf = requestAnimationFrame(frame);
+      }
+    }
+
+    // Runs only while the section is on (or close to) the screen.
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver((en) => {
+        near = en[en.length - 1].isIntersecting;
+        if (near) {
+          load3d();
+          wake();
+        }
+      }, { rootMargin: '25% 0px 25% 0px' }).observe(sec);
+    } else {
+      near = true;
+      wake();
+    }
+    document.addEventListener('visibilitychange', wake);
+    window.addEventListener('scroll', wake, { passive: true });
+
+    // The 3D coin. WebGL 2 is checked first, so a phone without it keeps the flat seal without loading anything.
+    let asked = false;
+    function load3d() {
+      if (asked || !canvas) return;
+      asked = true;
+      if (!gpu()) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      import(new URL('coin.js', HERE).href)
+        .then((mod) => mod.createCoin(canvas, {
+          size: holder.offsetWidth * M.big * dpr > 420 ? 1024 : 768, // the faces' detail: less for a small coin
+          onLost() {
+            gl = null;
+            holder.classList.remove('g-3d');
+          },
+        }))
+        .then((c) => {
+          gl = c;
+          px = 0;
+          sizeCanvas();
+          gl.draw(spin, tx, ty);
+          holder.classList.add('g-3d');
+          wake();
+        })
+        .catch((err) => { if (window.console) console.error(err); });
+    }
+    whenIdle(load3d, 4000);
+
     let rraf = 0;
-    window.addEventListener('resize', () => { if (!rraf) rraf = requestAnimationFrame(() => { rraf = 0; place(); }); });
-    window.addEventListener('load', place);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(place);
-    if ('ResizeObserver' in window) new ResizeObserver(place).observe(deep); // e.g. a FAQ answer opening
-    place();
+    const remeasure = () => {
+      rraf = 0;
+      measure();
+      wake();
+    };
+    window.addEventListener('resize', () => { if (!rraf) rraf = requestAnimationFrame(remeasure); });
+    window.addEventListener('load', remeasure);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(remeasure);
+    if ('ResizeObserver' in window) new ResizeObserver(() => { if (!rraf) rraf = requestAnimationFrame(remeasure); }).observe(document.body);
+    measure();
+    place(target());
   }
 
   /* ------------------------------------------------------------------ FAQ */
@@ -951,7 +1117,8 @@
   tryRun(initScrollLinks);
   tryRun(initNav);
   tryRun(initBarHide);
-  tryRun(initBubbles);
+  tryRun(initWater);
+  tryRun(initCoin);
   tryRun(initFaq);
   tryRun(initAds);
   tryRun(initForm);
