@@ -1348,10 +1348,12 @@
     if ('IntersectionObserver' in window) {
       new IntersectionObserver((en) => {
         near = en[en.length - 1].isIntersecting;
+        stage.classList.toggle('h-near', near);
         if (near) wake();
       }, { rootMargin: '10% 0px 10% 0px' }).observe(sec);
     } else {
       near = true;
+      stage.classList.add('h-near');
     }
     document.addEventListener('visibilitychange', wake);
     window.addEventListener('scroll', wake, { passive: true });
@@ -2080,6 +2082,44 @@
     });
   }
 
+  /* ------------------------------------------------------------------ links from other pages */
+
+  // A link from another page to a section (the privacy page's and the 404 page's links, e.g. /#faq) lands where a
+  // button glide would: just below the header, or for a pinned section on its landing state (the first step, the coin
+  // in its place). The browser's own jump happens before the sections below the first screen are set up, so it would
+  // land too high.
+  function initHashLanding() {
+    let id = '';
+    try { id = decodeURIComponent(window.location.hash.slice(1)); } catch (err) { return; }
+    const el = id ? document.getElementById(id) : null;
+    if (!el) return;
+    let moved = false; // the visitor scrolled first: leave the page where it is
+    const mark = () => { moved = true; };
+    ['wheel', 'touchstart', 'keydown'].forEach((t) => window.addEventListener(t, mark, { once: true, passive: true }));
+    const land = () => {
+      if (moved || flat || gliding) return;
+      const scene = pins.find((s) => s.pinned && s.sec === el);
+      const header = document.querySelector('.site-header');
+      const offset = id !== 'book' && header ? header.offsetHeight : 0;
+      const y = scene ? scene.top + scene.land * scene.total : el.getBoundingClientRect().top + window.scrollY - offset;
+      window.scrollTo(0, Math.max(0, Math.min(maxScroll(), Math.round(y))));
+    };
+    // Once the page and its fonts have loaded, and again if the page's height still changes in the next 2 seconds.
+    const start = () => {
+      const fonts = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+      fonts.then(() => requestAnimationFrame(() => {
+        land();
+        if (!('ResizeObserver' in window)) return;
+        let raf = 0;
+        const ro = new ResizeObserver(() => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; land(); }); });
+        ro.observe(document.body);
+        setTimeout(() => ro.disconnect(), 2000);
+      }));
+    };
+    if (document.readyState === 'complete') start();
+    else window.addEventListener('load', start);
+  }
+
   /* ------------------------------------------------------------------ start */
 
   if (!tryRun(initDive)) {
@@ -2091,10 +2131,16 @@
   tryRun(initNav);
   tryRun(initBarHide);
   tryRun(initWater);
-  tryRun(initHow);
-  tryRun(initCoin);
-  tryRun(initFaq);
-  tryRun(initReel);
-  tryRun(initAds);
-  tryRun(initForm);
+  // The rest is below the first screen: it starts right after the first paint, so the page shows sooner.
+  const rest = () => {
+    tryRun(initHow);
+    tryRun(initCoin);
+    tryRun(initFaq);
+    tryRun(initReel);
+    tryRun(initAds);
+    tryRun(initForm);
+    tryRun(initHashLanding);
+  };
+  if (document.visibilityState === 'visible') requestAnimationFrame(() => setTimeout(rest, 0));
+  else setTimeout(rest, 0);
 })();
