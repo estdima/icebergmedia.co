@@ -412,6 +412,28 @@ html:not(.anim) .dive-line, html:not(.anim) .scroll-hint { display: none; }
 .plain .btn { margin-top: 12px; }
 .page-plain .footer-in { border-top: 1px solid var(--line); padding-top: 32px; }
 
+/* ---------- a button glide's flat page (site.js): each pinned section is one still screen in its landing state, so the
+   glide is one smooth move over the finished page ---------- */
+.flat { overflow-anchor: none; }
+.flat.g-pin #guarantee { height: auto; }
+.flat .g-coin { transform: none !important; }
+.flat .g-in { opacity: 1 !important; transform: none !important; }
+/* a glide that starts in the middle of a pinned section cross-fades into the flat page first */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 220ms; animation-timing-function: var(--ease); }
+
+/* ---------- Book a call, always there: this button rises in at the bottom while the header is away (site.js),
+   from the end of the hero until Contact comes into view ---------- */
+.book-float {
+  position: fixed; z-index: 45;
+  right: max(24px, env(safe-area-inset-right, 0px)); bottom: max(24px, env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 12px 32px rgba(3, 12, 20, 0.5);
+  opacity: 0; visibility: hidden; transform: translateY(calc(100% + 32px));
+  transition: transform 450ms var(--ease), opacity 450ms var(--ease), visibility 0s linear 450ms, box-shadow 350ms var(--ease), filter 350ms var(--ease);
+}
+.book-float.on { opacity: 1; visibility: visible; transform: none; transition: transform 450ms var(--ease), opacity 450ms var(--ease), visibility 0s, box-shadow 350ms var(--ease), filter 350ms var(--ease); }
+.book-float.on:hover { transform: translateY(-2px); box-shadow: 0 16px 36px rgba(3, 12, 20, 0.55); }
+.book-float.on:active { transform: scale(0.97); }
+
 /* ---------- reveal on scroll (content stays visible without JavaScript or with reduced motion) ---------- */
 .anim .reveal { opacity: 0; transform: translateY(56px); transition: opacity 1000ms var(--ease), transform 1000ms var(--ease); }
 .anim .reveal.in { opacity: 1; transform: none; }

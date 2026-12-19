@@ -303,6 +303,7 @@
     if (gliding) {
       tok++;
       gliding = false;
+      if (flat) setFlat(false);
       releaseNav();
     }
   };
@@ -311,6 +312,60 @@
   window.addEventListener('keydown', stopGlide);
 
   const maxScroll = () => Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+
+  // Sections that stay pinned while they play (the guarantee coin). Each keeps { sec, pinned, top, total, land, sync }
+  // up to date: its page position, how far it scrolls while pinned, and where a button glide lands in it (0 to 1).
+  const pins = [];
+  let flat = false;
+
+  // A button glide doesn't play them. For the glide the page switches to its flat version (html.flat), where each
+  // pinned section is one still screen in its landing state, so the glide is one smooth move over the finished page.
+  // When it lands, the page switches back at the same spot. toFlat and fromFlat map a scroll position between the two.
+  const pinned = () => pins.filter((s) => s.pinned).sort((a, b) => a.top - b.top);
+  function toFlat(y) {
+    let cut = 0;
+    for (const s of pinned()) {
+      if (y < s.top) break;
+      if (y < s.top + s.total) return s.top - cut; // inside a pinned screen: its still screen, at the top
+      cut += s.total;
+    }
+    return y - cut;
+  }
+  function fromFlat(f) {
+    let cut = 0;
+    for (const s of pinned()) {
+      const top = s.top - cut;
+      if (f < top) break;
+      if (s.land < 1 && f < top + 2) return s.top + s.land * s.total; // landed on its still screen
+      cut += s.total;
+    }
+    return f + cut;
+  }
+  // Whether a glide from a to b passes through (or starts inside) a pinned screen.
+  const crossesPin = (a, b) => pinned().some((s) => Math.min(Math.max(a, b), s.top + s.total) - Math.max(Math.min(a, b), s.top) > 1);
+  const insidePin = (y) => pinned().some((s) => y > s.top + 1 && y < s.top + s.total - 1);
+
+  function setFlat(on) {
+    if (on === flat) return;
+    const to = on ? toFlat(window.scrollY) : fromFlat(window.scrollY);
+    flat = on;
+    root.classList.toggle('flat', on);
+    window.scrollTo(0, to);
+    pins.forEach((s) => s.sync && s.sync());
+    window.dispatchEvent(new Event('iceberg:jump')); // the water: the page jumped, it didn't scroll
+  }
+
+  // Runs fn, cross-fading the screen into its result where the browser can (a glide that starts in the middle of a
+  // pinned section, which then shows its landing state).
+  function swap(fn, fade) {
+    if (fade && !reduce && document.startViewTransition) {
+      try {
+        return document.startViewTransition(fn).finished.catch(() => {});
+      } catch (err) { /* run it plainly */ }
+    }
+    fn();
+    return Promise.resolve();
+  }
 
   // The scroll position after a given number of milliseconds, and how long the whole glide takes.
   function planGlide(from, to) {
@@ -353,6 +408,7 @@
 
   function glide(from, to, my, done) {
     if (Math.abs(to - from) < 1) {
+      gliding = false;
       if (done) done();
       return;
     }
@@ -386,27 +442,42 @@
     if (id === 'book') warmContact();
     const el = id === 'top' ? null : $(id);
     if (id !== 'top' && !el) return;
-    const start = window.scrollY;
-    // Sections land just below the fixed header; Contact starts with its own sky band, so it lands at the top.
+    const my = ++tok;
+    // Sections land just below the fixed header; Contact starts with its own sky band, so it lands at the top. A pinned
+    // section lands on its landing state (the guarantee: the coin in its place and the whole promise there).
     const header = document.querySelector('.site-header');
     const offset = el && id !== 'book' && header ? header.offsetHeight : 0;
-    let end = el ? Math.max(0, Math.min(maxScroll(), el.getBoundingClientRect().top + start - offset)) : 0;
-    // The guarantee is pinned while its coin turns over: land where that has finished, so the whole promise is there.
-    if (id === 'guarantee' && coin.pinned) end = Math.min(maxScroll(), coin.top + coin.total);
+    const scene = el ? pins.find((s) => s.pinned && s.sec === el) : null;
+    const endAt = () => {
+      if (!el) return 0;
+      if (scene) return flat ? toFlat(scene.top) : scene.top + scene.land * scene.total;
+      return Math.max(0, Math.min(maxScroll(), el.getBoundingClientRect().top + window.scrollY - offset));
+    };
     const done = () => {
+      if (flat) setFlat(false);
       landNav();
       if (el) el.focus({ preventScroll: true });
     };
 
     holdNav(id);
-    revealBetween(start, end);
-
     if (reduce || !G) {
+      const end = endAt();
+      revealBetween(window.scrollY, end);
       window.scrollTo(0, end);
       done();
       return;
     }
-    glide(start, end, ++tok, done);
+    gliding = true;
+    const go = () => {
+      if (my !== tok) return;
+      const start = window.scrollY;
+      const end = endAt();
+      revealBetween(start, end);
+      glide(start, end, my, done);
+    };
+    const y = window.scrollY;
+    if (!flat && crossesPin(y, endAt())) swap(() => setFlat(true), insidePin(y)).then(go);
+    else go();
   }
 
   function initScrollLinks() {
@@ -501,17 +572,39 @@
   function initBarHide() {
     const header = document.querySelector('.site-header');
     if (!header) return;
+    // Book a call, always there: while the bar (with its Book a call) is away, the floating button rises in at the
+    // bottom instead, from the end of the hero (which has its own) until Contact comes into view.
+    const pill = $('book-float');
+    const contact = $('book');
     let headH = 0;
     let max = 0;
+    let heroEnd = 0;
+    let contactTop = Infinity;
+    const docTop = (el) => {
+      let y = 0;
+      for (let n = el; n; n = n.offsetParent) y += n.offsetTop;
+      return y;
+    };
     const measure = () => {
+      if (flat) return;
       headH = header.offsetHeight;
       max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      heroEnd = G ? G.top + K.textFade[1] * G.total : 0.6 * window.innerHeight;
+      contactTop = contact ? docTop(contact) : Infinity;
     };
     let away = false;
+    let pillOn = false;
     const set = (hide) => {
-      if (hide === away) return;
-      away = hide;
-      header.classList.toggle('away', hide);
+      if (hide !== away) {
+        away = hide;
+        header.classList.toggle('away', hide);
+      }
+      const y = window.scrollY;
+      const on = hide && y > heroEnd && y + 0.85 * window.innerHeight < contactTop;
+      if (pill && on !== pillOn) {
+        pillOn = on;
+        pill.classList.toggle('on', on);
+      }
     };
     let lastY = window.scrollY;
     let travel = 0; // how far the page has moved in its current direction
@@ -529,6 +622,7 @@
       travel += dy;
       if (travel > 12) set(true);
       else if (travel < -8) set(false);
+      else set(away); // the floating button also hides once Contact comes into view
     };
     let raf = 0;
     window.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; frame(); }); }, { passive: true });
@@ -610,7 +704,7 @@
   // the coin stays in its place and turns over while the section scrolls in.
   // The 3D coin is assets/js/coin.js (three.js, ~140 KB), loaded once the page is idle. Until then, or without WebGL,
   // the same moves play with the flat seal, which shows the logo on its back as it turns.
-  const coin = { on: false, pinned: false, top: 0, stageTop: 0, total: 0 };
+  const coin = { on: false, pinned: false, top: 0, stageTop: 0, total: 0, land: 1, sec: null, sync: null };
 
   function initCoin() {
     const sec = $('guarantee');
@@ -623,6 +717,8 @@
     const seal = sec.querySelector('.g-seal');
     const parts = Array.from(sec.querySelectorAll('.g-in'));
     coin.on = true;
+    coin.sec = sec;
+    pins.push(coin);
     root.classList.add('g-on');
 
     const probe = document.createElement('div'); // the small viewport's height (svh), as in the dive
@@ -660,6 +756,7 @@
     }
 
     function measure() {
+      if (flat) return; // a glide's flat page: keep the pinned page's measurements
       const H = probe.offsetHeight || window.innerHeight;
       const pin = box.offsetHeight <= H - 24;
       if (pin !== coin.pinned) {
@@ -691,6 +788,7 @@
     // Scroll progress: through the pinned screen, or (not pinned) from the section's top entering the screen until it
     // is 30% down from the top.
     const target = () => {
+      if (flat) return 1; // a glide's flat page shows the coin in its place
       const y = window.scrollY;
       if (coin.pinned) return clamp((y - coin.top) / coin.total);
       return clamp((y + M.H - coin.top) / (0.7 * M.H));
@@ -775,6 +873,13 @@
         raf = requestAnimationFrame(frame);
       }
     }
+    // After the page switches to or from a glide's flat version: the state for the new spot, at once.
+    coin.sync = () => {
+      q = target();
+      place(q);
+      if (gl) gl.draw(spin, tx, ty);
+      wake();
+    };
 
     // Runs only while the section is on (or close to) the screen.
     if ('IntersectionObserver' in window) {

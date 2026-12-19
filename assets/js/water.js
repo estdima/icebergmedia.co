@@ -401,6 +401,13 @@
   };
   window.addEventListener('resize', () => { if (!rraf) rraf = requestAnimationFrame(remeasure); });
   if ('ResizeObserver' in window) new ResizeObserver(() => { if (!rraf) rraf = requestAnimationFrame(remeasure); }).observe(deep);
+  // A button glide switched the page to or from its flat version: the page jumped rather than scrolled, so the water
+  // stays where it is.
+  window.addEventListener('iceberg:jump', () => {
+    measure();
+    lastY = window.scrollY;
+    lastTop = canvasTop();
+  });
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     on = false;
