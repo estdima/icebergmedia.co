@@ -86,7 +86,7 @@
 
     G = {
       H, HL, S, T, oy, tyEnd,
-      upright: D.stage.clientWidth / H <= 20 / 21, // two buttons along the bottom edge, as in site.css
+      upright: window.matchMedia('(max-aspect-ratio: 20/21)').matches, // two buttons along the bottom edge (the same limit as in site.css)
       top: D.sec.getBoundingClientRect().top + window.scrollY,
       total: D.sec.offsetHeight - D.stage.offsetHeight,
     };

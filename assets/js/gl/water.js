@@ -128,7 +128,7 @@ export async function createWater(deep) {
   canvas.setAttribute('aria-hidden', 'true');
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
   if (!gl) return;
-  const waves = !!gl.getExtension('EXT_color_buffer_float');
+  const waves = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); // either will do
   const simP = waves ? program(gl, VS, SIM, ['aPos']) : null;
   const lightP = program(gl, VS, LIGHT, ['aPos']);
   const showP = program(gl, VS, SHOW, ['aPos']);

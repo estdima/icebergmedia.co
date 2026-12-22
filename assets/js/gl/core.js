@@ -83,7 +83,7 @@ export function program(gl, vs, fs, attrs) {
   const p = gl.createProgram();
   const add = (type, src) => {
     const s = gl.createShader(type);
-    gl.shaderSource(s, '#version 300 es\nprecision highp float;\nprecision highp int;\n' + src);
+    gl.shaderSource(s, '#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n' + src);
     gl.compileShader(s);
     gl.attachShader(p, s);
     return s;

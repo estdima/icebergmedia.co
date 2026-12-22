@@ -29,7 +29,9 @@ through deep water, silver things in front of it, and flat, square blocks of nav
 No boxes round the sections, no glows, no pill shapes and no small labels above the headings.
 
 The type is one family, Special Gothic: a narrow cut for the big headings, a wide one for the first line of each step,
-and the normal one for text. Its colours and sizes are variables at the top of `site.css`.
+and the normal one for text. Colours and sizes are variables at the top of `site.css`. Widths are in `--vw`, a hundredth
+of the page's width, not in `vw`: `vw` also counts the scrollbar, which takes up room on Windows, and then headings as
+wide as the page would run into its margin (a few lines at the top of `index.html` set it).
 
 The first screen is three layers: the photo, the headline, and the iceberg cut out of the same photo in front of it, so
 the peak stands between "truly" and "work." As the camera sinks, the iceberg rises over the words and they set behind the
@@ -122,7 +124,7 @@ og-image.js         draws the preview image for shared links from the page itsel
 Everything below the first screen is set up right after the first paint, and fonts swap in. The ads load as
 they come near the screen; the Contact photo, the water and the 3D scenes load once the page is idle (or sooner, when
 their section comes near), and a scene gives its graphics memory back when its section is far away. A page-speed check
-(Lighthouse, 2026-12-22, on a local server that compresses like GitHub Pages) gave 97 to 98 out of 100 on a slow phone and
+(Lighthouse, 2026-12-22, on a local server that compresses like GitHub Pages) gave 96 to 98 out of 100 on a slow phone and
 100 on a computer, with no layout shifts, and 100 for accessibility.
 
 ## The contact form

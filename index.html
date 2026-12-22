@@ -25,6 +25,21 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="assets/fonts/special-gothic-condensed-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/special-gothic-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+/* --vw (site.css) is a hundredth of the page's width, without a scrollbar that takes up room, so that headings as wide as
+   the page end at its margin. The scrollbar is there from the start (the page is always longer than a screen), so nothing
+   moves later. */
+(function (d) {
+  d.style.overflowY = 'scroll';
+  function fit() {
+    var bar = window.innerWidth - d.clientWidth;
+    if (bar > 0 && bar < 40) d.style.setProperty('--vw', d.clientWidth / 100 + 'px');
+    else d.style.removeProperty('--vw');
+  }
+  fit();
+  window.addEventListener('resize', fit);
+})(document.documentElement);
+</script>
 <link rel="stylesheet" href="assets/css/site.css">
 <noscript><style>.site-header { position: absolute; }</style></noscript>
 </head>
