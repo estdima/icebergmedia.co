@@ -5,10 +5,12 @@ The Iceberg Media one-page website. Plain HTML, CSS and JavaScript: no build ste
 ```
 index.html          the page: dive hero, sample ads, how it works, guarantee, FAQ, contact, footer
 privacy.html        privacy policy
+quiz/index.html     the quiz for people who come from Instagram, unlisted (see "The quiz")
 404.html            page-not-found (uses /absolute paths on purpose)
 assets/css/site.css all styles (the look, the colours and the fonts are at the top)
 assets/js/site.js   the dive, the ads reel, the laptop scene, the coin's moves, button glides, the header, Book a call,
                     reveals, FAQ, contact form
+assets/css/quiz.css, assets/js/quiz.js   the quiz's own styles and script
 assets/js/gl/       the 3D scenes, plain WebGL 2 without a library, loaded after the page itself:
                     reel.js (the film), device.js (the laptop, the phone, the hooks), coin.js, water.js; core.js is shared
 assets/img/         logos, the two iceberg photos (WebP + JPG in several sizes), the iceberg cut out of each of them
@@ -174,6 +176,20 @@ const FORM_ENDPOINT = 'https://script.google.com/macros/s/.../exec';
 
 If it is ever emptied, the form opens a pre-filled email to dimitrius@icebergmedia.co instead. After changing the
 script, publish it as a new version of the same deployment (see SETUP.md) so this URL stays the same.
+
+## The quiz
+
+https://icebergmedia.co/quiz/ asks about the visitor's business and ads, one question per screen, and says whether we're a
+great fit. Great fits get a button to Calendly with their name and email filled in; the others get a short no. The screen
+starts above the water and sinks a little with every answer; a great fit comes back up.
+
+It is unlisted: nothing links to it, it isn't in the sitemap, and it asks search engines to leave it out. It isn't secret:
+anyone with the link can open it, and this repository is public, the rule for a great fit included.
+
+The questions, the wording, the fit rule (`ENOUGH`, `isFit`) and the Calendly link are at the top of
+`assets/js/quiz.js`. The answers go to the contact form's Apps Script, into the sheet's "Quiz" tab; the script needs the
+version with `saveQuiz_` in it. To see which reel someone came from, add `?from=` and a word to the link, such as
+`/quiz/?from=hooks`: it is saved in the Source column. Keep the slash before the question mark.
 
 ## Put it live (GitHub Pages)
 

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Are we a great fit? | Iceberg Media</title>
+<meta name="description" content="A few quick questions about your store and your ads.">
+<!-- Unlisted on purpose: nothing on the site links here, it isn't in sitemap.xml, and search engines are told to leave it
+     out. Don't add it to robots.txt: that file is public, and a blocked page can't tell Google to skip it. -->
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#94B6D2">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../favicon-48.png" sizes="48x48" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Iceberg Media">
+<meta property="og:title" content="Are we a great fit?">
+<meta property="og:description" content="A few quick questions about your store and your ads.">
+<meta property="og:image" content="https://icebergmedia.co/og-image.jpg">
+<link rel="preload" href="../assets/fonts/special-gothic-condensed-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/special-gothic-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+<link rel="stylesheet" href="../assets/css/quiz.css">
+</head>
+<body class="quiz">
+
+<!-- the photo behind everything: the quiz starts above the water and sinks a little with every answer (quiz.js, quiz.css) -->
+<div class="sea" aria-hidden="true">
+  <img src="../assets/img/iceberg-dive-1600.webp" srcset="../assets/img/iceberg-dive-1600.webp 1600w, ../assets/img/iceberg-dive-2400.webp 2400w" sizes="max(100vw, 144vh)" alt="" width="1600" height="1600" fetchpriority="high">
+</div>
+<div class="shade" aria-hidden="true"></div>
+
+<header class="q-head">
+  <span class="q-logo">
+    <img class="on-sky" src="../assets/img/logo-sky.svg" alt="Iceberg Media" width="113" height="36">
+    <img class="on-deep" src="../assets/img/logo-dark.svg" alt="" width="113" height="36">
+  </span>
+  <span class="q-nav" id="q-nav" hidden>
+    <button class="q-back" id="q-back" type="button">Back</button>
+    <span id="q-count"></span>
+  </span>
+</header>
+
+<main id="stage">
+  <section class="q-intro">
+    <div>
+      <h1 class="huge">Are we a great fit?</h1>
+      <p class="q-lead">Answer a few quick questions. If we’re a match, you can book a call with the founder right away.</p>
+    </div>
+    <button class="btn btn-ice" id="q-start" type="button">Start</button>
+    <noscript><p class="q-noscript">This page needs JavaScript. You can also email <a href="mailto:dimitrius@icebergmedia.co">dimitrius@icebergmedia.co</a>.</p></noscript>
+  </section>
+</main>
+
+<script src="../assets/js/quiz.js"></script>
+</body>
+</html>
