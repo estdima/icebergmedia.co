@@ -6,40 +6,57 @@ The Iceberg Media one-page website. Plain HTML, CSS and JavaScript: no build ste
 index.html          the page: dive hero, sample ads, how it works, guarantee, FAQ, contact, footer
 privacy.html        privacy policy
 404.html            page-not-found (uses /absolute paths on purpose)
-assets/css/site.css all styles (brand colours are at the top)
-assets/js/site.js   the dive scroll scene, button scrolls, header underline, bubbles, reveals, FAQ, ad videos, contact form
-assets/img/         logos, the two iceberg photos (WebP + JPG in several sizes) and bubble.svg
-assets/fonts/       Outfit, self-hosted
-assets/ads/         the sample ads (video + cover frame, still images)
+assets/css/site.css all styles (the look, the colours and the fonts are at the top)
+assets/js/site.js   the dive, the ads reel, the laptop scene, the coin's moves, button glides, the header, Book a call,
+                    reveals, FAQ, contact form
+assets/js/gl/       the 3D scenes, plain WebGL 2 without a library, loaded after the page itself:
+                    reel.js (the film), device.js (the laptop, the phone, the hooks), coin.js, water.js; core.js is shared
+assets/img/         logos, the two iceberg photos (WebP + JPG in several sizes), the iceberg cut out of the first one
+                    (iceberg-tip), the laptop, the coin, the light in the water (caustic). logo-sky.svg is the logo at
+                    the top of the page, over the sky; logo-dark.svg is for dark grounds. email-logo.png is in the form's
+                    emails; logo-light.svg isn't used on the site
+assets/fonts/       Special Gothic in three widths, self-hosted, with its licence
+assets/ads/         the sample ads (still images, WebP)
+tools/              the scripts that made the pictures and the fonts; not part of the page (see "The tools")
 og-image.jpg        the preview image shown when the link is shared
 favicon.*, icon-*   the site icon for browser tabs, Google and phones. Google only takes icons in multiples of 48px (or SVG), so keep every linked icon at 48, 96, 192... (favicon.ico is for tools that only look there)
 CNAME, .nojekyll    GitHub Pages settings for icebergmedia.co
 ```
 
+## The look
+
+One dive from the sky to the deep and back. Poster lettering that fills the width of the screen, real light falling
+through deep water, silver things in front of it, and flat, square blocks of navy and ice for the buttons. The logo and
+the links in the header have no block: they float over the sky, and turn white when the bar goes solid further down.
+No boxes round the sections, no glows, no pill shapes and no small labels above the headings.
+
+The type is one family, Special Gothic: a narrow cut for the big headings, a wide one for the first line of each step,
+and the normal one for text. Colours and sizes are variables at the top of `site.css`. Widths are in `--vw`, a hundredth
+of the page's width, not in `vw`: `vw` also counts the scrollbar, which takes up room on Windows, and then headings as
+wide as the page would run into its margin (a few lines at the top of `index.html` set it).
+
+The first screen is three layers: the photo, the headline, and the iceberg cut out of the same photo in front of it, so
+the peak stands between "truly" and "work." As the camera sinks, the iceberg rises over the words and they set behind the
+horizon. Where everything sits is worked out in `site.css` (`.dive`) for any screen; browsers that can, run the dive in
+CSS, and `site.js` moves it in the others.
+
 ## The sample ads
 
-Three ads in one row (`.ads-row` in `index.html`), with no box around them and no captions. On wider screens they
-are all the same height: the video is upright 9:16, the still (feed) ads are 4:5 (marked with the `ad-feed` class),
-and each column is as wide as its ad's shape needs. They drop into place one after the other (the delays are in
-`site.css`, under `.anim .ads-row`). On phones they stack, centred.
+Still images only, with no captions. In `index.html` they are one row (`.ads-row`). With motion on, `site.js` turns the
+row into a loop of see-through 35mm film with the ads as its frames (`gl/reel.js`), seen from a little above, with only
+the front of the loop in view. A drag, a swipe, a sideways trackpad scroll, the arrow buttons, the arrow keys or a click
+on a side ad turns it, and it settles on the nearest ad. With only a few ads the film shows each one more than once.
+Without motion or 3D, the row is a flat strip of the same film.
 
-- `outerwear`: a silent video, `assets/ads/outerwear.mp4` (720x1280, H.264, no sound track) with its first frame as the
-  cover, `outerwear.jpg`. Its `data-label` is what screen readers say for it.
-- `black-friday` and `boot-fit`: still ads, `assets/ads/black-friday.jpg` and `assets/ads/boot-fit.jpg` (1080x1350).
+The five samples are for made-up brands in five different niches: hot sauce (Loud Uncle), face cream (Ondée), running
+shoes (Pronk), dog beds (Oaf) and sofas (Stayput). The first one in the row is the one that faces the visitor when the
+film comes to rest, with the others on both sides. Neighbours have clearly different colours on purpose.
 
-To swap a still ad: save the new one as a 1080x1350 JPG in `assets/ads/` (strip its metadata) and point that slot's
-`<img>` at it with a new `alt` text (what the ad shows). For a 9:16 still, leave out the slot's `ad-feed` class and
-change the row's column sizes in `site.css` (`.ads-row`: 0.5625fr for a 9:16 ad, 0.8fr for a 4:5 one).
-
-To swap the video for another one:
-1. Convert it with ffmpeg (`-an` removes the sound, `-map_metadata -1` strips camera details such as location):
-   `ffmpeg -i in.mov -an -map_metadata -1 -vf scale=720:1280 -c:v libx264 -crf 23 -preset slow -movflags +faststart out.mp4`
-2. Save its first frame as the cover: `ffmpeg -i out.mp4 -frames:v 1 -q:v 3 out.jpg`
-3. In `index.html`, set the ad's `data-video` and `data-poster`. A slot can also take `data-video-small`, a smaller copy
-   that phones load instead.
-
-Videos load when they come near the screen and play muted on a loop while visible. There is no sound button; to give an
-ad one, add `<button class="ad-sound" type="button" aria-label="Turn sound on" hidden></button>` after its `.ad-media` div.
+To add or swap an ad: save it as WebP without metadata (stills come as 1080x1350 for 4:5, 1080x1920 for 9:16). With
+Python and Pillow: `Image.open('ad.png').save('assets/ads/name.webp', 'WEBP', quality=80, method=6)` (a WebP saved
+this way carries no camera details; aim for under 200 KB). Then add or edit its `<figure class="ad">` in `.ads-row`,
+with the picture's real `width` and `height` and an `alt` text that says what the ad shows. Any number of ads (up to
+12), any shape, any order.
 
 Under the ads, "Run Ads like all the big brands" shows the Mammut, The North Face, Arc'teryx, Nike and Adidas logos,
 faint, in one line (wrapping on phones). They are shown as examples of big brands, not as clients. Each file in
@@ -48,9 +65,79 @@ so on) make them look the same size.
 
 ## How it works
 
-One framed panel of three columns (`.steps`). Each column has its number and title, its white line drawing, then what
-happens and a link to a section of the page. On wider screens the three rows line up across the columns; on phones the
-columns stack inside the frame.
+Three steps (`.steps`), each with its title in two widths of the same family, set to the same length, a thin line icon
+(inline SVG), what happens and a link. Without motion or 3D, and on screens too short for the scene, they are three rows,
+each beside a big outlined number.
+
+With motion, the section is pinned for four screens (`initHow` in `site.js`, `.h-pin` in `site.css`). It starts as a
+plain screen with the heading: the screen of a laptop (a phone on phones held upright) seen from so close that it fills
+the view. Scrolling pulls the view back into the deep, where the laptop floats with a blank screen, and the steps slide
+past in front of it one after another. With step 2, fishing hooks come down around it; with step 3 the losers are cut and
+sink, and the winners stay. Then the guarantee's coin appears on the laptop's screen and the view goes back into it. The
+timeline (in screens of scroll) is at the top of `initHow`.
+
+If a step's words change, change `--w1` and `--w2` in `site.css` (how wide each line of the title is, in its own font
+size), so that both lines keep the same length.
+
+## The guarantee coin
+
+A struck silver coin (`gl/coin.js`): the front shows the 3 months seal, the back the Iceberg logo. The section starts
+while the view is still going into the laptop's screen, with the coin on it; then the coin turns over once on its way to
+its place on the left, and the promise slides up beside it. It tilts towards the mouse (on touch screens it sways a
+little by itself). Until it has loaded, or without 3D, the same moves play with two pictures of it. On screens where the
+whole promise doesn't fit, the section isn't pinned and the coin only turns over as it comes into view. There are no
+lines above or below the section, on purpose: they made the coin's moves look crooked.
+
+## The water
+
+In the deep part (from the end of the dive to Contact) daylight falls through the water and slowly moves; the mouse
+leaves ripples and a click drops a splash; on phones a finger does the same. It is one canvas behind those sections
+(`gl/water.js`). The light changes on the way down the page (its plan is in `measure`): it dims behind small text and
+gathers behind the laptop and the coin. The ripples are kept calm: they fade within a second or so, close to where they
+were made, never come back from the edges of the screen, and look the same at any frame rate. To make them livelier or
+calmer, change `SPEED`, `EVEN` and `LAST` in `gl/water.js`, and `hard` for the push of the mouse. The water lowers its own
+resolution if the device can't keep up, and stops while off screen.
+
+The 3D scenes only run on devices with a real graphics card, motion allowed and no data saver (`gpu()` in `site.js`); the
+robots that test page speed and very old computers get the still versions. Add `?gl` to the address to force them on for
+tests. If many frames come late, a scene draws fewer pixels (`stageScene`); it first measures how fast the browser runs
+(`takePace`), so a phone or laptop that saves battery, at half the frame rate, still gets the sharp picture.
+
+## Book a call, and button glides
+
+Book a call is always there: in the header, in the hero, in the first step, in the guarantee, and as a block in the
+bottom right corner while the header is away (from the end of the hero until Contact comes into view; it also waits while
+the guarantee's own button is on the screen).
+
+A button or link that jumps down the page glides there without playing the animations on the way: for the glide the
+page switches to its finished, still version (`html.flat`, where the dive is its whole photo and each pinned section is
+one still screen), then switches back where it lands. A link from another page to a section (`/#faq`) lands in the same
+place as the button would. After a reload, or on coming back from another page, visitors are where they were (`initPlace`):
+the browser can't do that by itself, because the page grows while it is set up. The place is kept with the page in the
+browser's own history, not in a cookie or in storage.
+
+## The tools
+
+Nothing here is needed to run or change the page. They remake its pictures and fonts, and each says at the top what it
+needs and how to run it:
+
+```
+fonts.py            cuts Special Gothic down to the characters and widths the site uses
+iceberg-tip.py      cuts the iceberg out of the hero photo
+laptop.py           models and renders the laptop (Blender)
+coin-relief.py      draws the coin's two faces as reliefs
+coin-stills.js      takes the two still pictures of the finished coin
+caustic.py          works out the light that moving water throws on things
+og-image.js         draws the preview image for shared links from the page itself; run it again if the hero changes
+```
+
+## Speed
+
+Everything below the first screen is set up right after the first paint, and fonts swap in. The ads load as
+they come near the screen; the Contact photo, the water and the 3D scenes load once the page is idle (or sooner, when
+their section comes near), and a scene gives its graphics memory back when its section is far away. A page-speed check
+(Lighthouse, 2026-12-22, on a local server that compresses like GitHub Pages) gave 96 to 98 out of 100 on a slow phone and
+100 on a computer, with no layout shifts, and 100 for accessibility.
 
 ## The contact form
 
@@ -74,13 +161,6 @@ script, publish it as a new version of the same deployment (see SETUP.md) so thi
    and a `CNAME` record `www` pointing to `estdima.github.io`.
    Remove GoDaddy's parked-page `A` record for `@` if there is one. Leave the email records (MX, TXT) as they are.
 4. When GitHub shows the domain as verified, tick **Enforce HTTPS**.
-
-## The bubbles
-
-The faint bubbles in the dark sections are one drawing, `assets/img/bubble.svg`, made in Figma
-(https://www.figma.com/design/HoaaADFb4wL7uTjz4miB4Z). Where each one sits, and how big it is, is the `BUBBLES` list
-near the middle of `assets/js/site.js`: each bubble is placed beside an element of the page and shows only at the screen
-widths given. Bigger bubbles are brighter and rise faster. To remove them all, empty that list.
 
 ## Later
 
