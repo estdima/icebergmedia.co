@@ -1635,10 +1635,10 @@
       const h = document.createElement('h3');
       h.textContent = first ? 'Thanks, ' + first + '.' : 'Thanks.';
       const p1 = document.createElement('p');
-      p1.textContent = "We've got your details and will reply the same day.";
+      p1.textContent = 'We’ve got your details and will reply the same day.';
       const p2 = document.createElement('p');
       p2.className = 'thanks-note';
-      p2.textContent = "We've also sent a confirmation to " + email + '. Not there? Check your spam folder.';
+      p2.textContent = 'We’ve also sent a confirmation to ' + email + '. Not there? Check your spam folder.';
       box.append(h, p1, p2);
       form.replaceWith(box);
       box.focus({ preventScroll: true });
@@ -1698,7 +1698,7 @@
       } catch (err) {
         btn.disabled = false;
         btn.textContent = label;
-        say("Sorry, that didn't go through. Please try again, or email us at ", true, { href: mailtoFor(d), text: CONTACT_EMAIL });
+        say('Sorry, that didn’t go through. Please try again, or email us at ', true, { href: mailtoFor(d), text: CONTACT_EMAIL });
       }
     });
   }
