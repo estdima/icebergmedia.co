@@ -12,8 +12,9 @@ assets/js/site.js   the dive, the ads reel, the laptop scene, the coin's moves, 
 assets/js/gl/       the 3D scenes, plain WebGL 2 without a library, loaded after the page itself:
                     reel.js (the film), device.js (the laptop, the phone, the hooks), coin.js, water.js; core.js is shared
 assets/img/         logos, the two iceberg photos (WebP + JPG in several sizes), the iceberg cut out of the first one
-                    (iceberg-tip), the laptop, the coin, the light in the water (caustic). email-logo.png is in the
-                    form's emails; logo-light.svg isn't used on the site
+                    (iceberg-tip), the laptop, the coin, the light in the water (caustic). logo-sky.svg is the logo at
+                    the top of the page, over the sky; logo-dark.svg is for dark grounds. email-logo.png is in the form's
+                    emails; logo-light.svg isn't used on the site
 assets/fonts/       Special Gothic in three widths, self-hosted, with its licence
 assets/ads/         the sample ads (still images, WebP)
 tools/              the scripts that made the pictures and the fonts; not part of the page (see "The tools")
@@ -25,7 +26,8 @@ CNAME, .nojekyll    GitHub Pages settings for icebergmedia.co
 ## The look
 
 One dive from the sky to the deep and back. Poster lettering that fills the width of the screen, real light falling
-through deep water, silver things in front of it, and flat, square blocks of navy and ice for the buttons and the header.
+through deep water, silver things in front of it, and flat, square blocks of navy and ice for the buttons. The logo and
+the links in the header have no block: they float over the sky, and turn white when the bar goes solid further down.
 No boxes round the sections, no glows, no pill shapes and no small labels above the headings.
 
 The type is one family, Special Gothic: a narrow cut for the big headings, a wide one for the first line of each step,
@@ -86,8 +88,10 @@ lines above or below the section, on purpose: they made the coin's moves look cr
 In the deep part (from the end of the dive to Contact) daylight falls through the water and slowly moves; the mouse
 leaves ripples and a click drops a splash; on phones a finger does the same. It is one canvas behind those sections
 (`gl/water.js`). The light changes on the way down the page (its plan is in `measure`): it dims behind small text and
-gathers behind the laptop and the coin. It lowers its own resolution if the device can't keep up, and stops while off
-screen.
+gathers behind the laptop and the coin. The ripples are kept calm: they fade within a second or so, close to where they
+were made, never come back from the edges of the screen, and look the same at any frame rate. To make them livelier or
+calmer, change `SPEED`, `EVEN` and `LAST` in `gl/water.js`, and `hard` for the push of the mouse. The water lowers its own
+resolution if the device can't keep up, and stops while off screen.
 
 The 3D scenes only run on devices with a real graphics card, motion allowed and no data saver (`gpu()` in `site.js`); the
 robots that test page speed and very old computers get the still versions. Add `?gl` to the address to force them on for

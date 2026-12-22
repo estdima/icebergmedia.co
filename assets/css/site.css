@@ -115,9 +115,9 @@ a { color: inherit; }
 }
 
 /* ---------- header ----------
-   Two navy blocks in the top corners, the logo and Book a call, and the section links between them. At the very top of
-   the page (.top) it lies clear over the sky; anywhere else it is a solid bar. site.js slides it away while the page is
-   scrolled down, and back while it is scrolled up. */
+   The logo, the section links, and Book a call as a navy block in the corner. At the very top of the page (.top) the bar
+   is clear, so the logo and the links float over the sky; anywhere else it is solid, and the logo turns white with it.
+   site.js slides it away while the page is scrolled down, and back while it is scrolled up. */
 .site-header {
   position: fixed; top: 0; left: 0; right: 0; z-index: 50; min-height: var(--head);
   padding-top: env(safe-area-inset-top, 0px);
@@ -126,9 +126,11 @@ a { color: inherit; }
 }
 .site-header.top { background: transparent; color: var(--ink); }
 .site-header.away { transform: translateY(-101%); }
-.brand { display: flex; align-items: center; padding: 0 28px 0 var(--pad); background: var(--ink); }
-.brand img { display: block; height: calc(2.1 * var(--t)); width: auto; }
+.brand { display: grid; align-items: center; padding: 0 28px 0 var(--pad); }
+.brand img { grid-area: 1 / 1; display: block; height: calc(2.1 * var(--t)); width: auto; transition: opacity 350ms var(--ease); }
+.site-header.top .brand img:not(.brand-sky), .site-header:not(.top) .brand-sky { opacity: 0; }
 .brand:focus-visible, .header-book:focus-visible { outline-offset: -5px; }
+.site-header.top :is(.brand, .nav-link):focus-visible { outline-color: var(--ink); }
 .site-nav { display: flex; align-items: center; gap: calc(1.9 * var(--t)); margin: 0 auto; }
 .nav-link {
   padding: 8px 0; font-size: calc(0.945 * var(--t)); font-weight: 500; text-decoration: none; white-space: nowrap;

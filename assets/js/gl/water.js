@@ -1,9 +1,9 @@
 /* Iceberg Media: the water of the deep part of the page, from the end of the dive down to Contact (WebGL 2, no library).
    Daylight falls through it from the surface far above: broad swells of light broken into shafts, which drift slowly,
    fan out from where the sun stands and dim with depth. In the steps and the guarantee they gather into one beam, as
-   through a gap in the ice, behind the laptop and behind the coin. The mouse pushes ripples through the water (a real
-   wave simulation), a click or a tap drops a splash, and a finger drag on a phone leaves ripples too. Nothing in front
-   (text, ads, buttons) is ever bent.
+   through a gap in the ice, behind the laptop and behind the coin. The mouse leaves soft ripples in the water (a real
+   wave simulation), a click or a tap drops a splash, and a finger drag on a phone leaves ripples too. The water is calm:
+   they fade where they are made, within a second or so. Nothing in front (text, ads, buttons) is ever bent.
    One canvas, fixed to the screen behind the deep sections. Three passes: the waves; the light, worked out in a small
    picture (it is soft anyway); and both together on the screen. It draws only while the deep part is on screen, at half
    the frames while the water is calm, and drops its resolution by itself if the device can't keep up. */
@@ -11,36 +11,41 @@ import { noise, onLost, program, ready, texture, use } from './core.js';
 
 const VS = 'in vec2 aPos; out vec2 vUv; void main() { vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }';
 
-// The waves: r = height now, g = height one step before. Each step moves the waves on and calms them a little. uShift
-// scrolls the water with the page. The pointer pushes the water down along the line it moved this frame (uSeg, from A
-// to B), and a click drops a splash (uDrop).
+// The waves: r = height, g = how fast it rises or falls. Thick, slow water: small ripples even out first, the rest dies
+// down within a second or so, and near the edges of the screen it is stilled, so nothing ever bounces back. uShift scrolls
+// the water with the page. The pointer presses a soft furrow along the line it moved this frame (uSeg, from A to B), and a
+// click drops a splash (uDrop).
 const SIM = `
   in vec2 vUv; out vec4 o;
   uniform sampler2D uH;
-  uniform vec2 uCell, uShift, uPx;  // one cell and the scroll since the last step, in uv; the grid's size in CSS pixels
+  uniform vec2 uCell, uShift;       // one cell and the scroll since the last step, in uv
+  uniform vec3 uPx;                 // the grid's size, and how wide its still edge is, in CSS pixels
+  uniform vec4 uK;                  // this step: how hard the neighbours pull, how much they even out, what is left, seconds
   uniform vec4 uSeg, uDrop;         // pointer from (x, y) to (z, w); splash at (x, y), radius, strength: CSS pixels, y down
   uniform vec2 uSegP;               // the pointer's radius and strength
-  float at(vec2 uv) {
-    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;
-    return texture(uH, uv).r;
+  vec2 at(vec2 uv) {
+    return uv == clamp(uv, 0.0, 1.0) ? texture(uH, uv).rg : vec2(0.0);
   }
   void main() {
-    vec2 uv = vUv + uShift;
-    vec2 prev = (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) ? vec2(0.0) : texture(uH, uv).rg;
-    float n = at(uv + vec2(uCell.x, 0.0)) + at(uv - vec2(uCell.x, 0.0)) + at(uv + vec2(0.0, uCell.y)) + at(uv - vec2(0.0, uCell.y));
-    float h = (n * 0.5 - prev.g) * 0.986;
-    vec2 p = vec2(vUv.x, 1.0 - vUv.y) * uPx;
+    vec2 uv = vUv + uShift, w = at(uv);
+    vec2 pull = at(uv + vec2(uCell.x, 0.0)) + at(uv - vec2(uCell.x, 0.0)) + at(uv + vec2(0.0, uCell.y)) + at(uv - vec2(0.0, uCell.y)) - 4.0 * w;
+    vec2 p = vec2(vUv.x, 1.0 - vUv.y) * uPx.xy, rim = min(p, uPx.xy - p);
+    float still = 1.0 - smoothstep(0.0, uPx.z, min(rim.x, rim.y));
+    w.g = (w.g + pull.r * uK.x + pull.g * uK.y) * uK.z * (1.0 - 0.25 * still * still);
+    w.r += w.g * uK.w;
+    w.r *= 1.0 - 0.12 * still * still;
     if (uSegP.y > 0.0) {
-      vec2 a = uSeg.xy, ab = uSeg.zw - a;
-      float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
-      float d = length(p - a - ab * t);
-      h -= uSegP.y * exp(-(d * d) / (uSegP.x * uSegP.x));
+      vec2 ab = uSeg.zw - uSeg.xy, a = (p - uSeg.xy) / uSegP.x;
+      float l = max(length(ab), 1e-3), d = (a.x * ab.y - a.y * ab.x) / l;
+      // one frame's piece fits onto the next without a seam (tanh of a large number is not a number on some cards)
+      vec2 e = tanh(clamp(1.2 * (dot(a, ab) / l - vec2(0.0, l / uSegP.x)), -8.0, 8.0));
+      w.r -= uSegP.y * exp(-d * d) * 0.5 * (e.x - e.y);
     }
     if (uDrop.w > 0.0) {
-      float d = length(p - uDrop.xy);
-      h -= uDrop.w * exp(-(d * d) / (uDrop.z * uDrop.z));
+      float d = length(p - uDrop.xy) / uDrop.z;
+      w.r -= uDrop.w * exp(-d * d);
     }
-    o = vec4(clamp(h, -4.0, 4.0), prev.r, 0.0, 1.0);
+    o = vec4(clamp(w, -60.0, 60.0), 0.0, 1.0);
   }`;
 
 // The light. Each pixel looks into the water in 18 steps; from each it follows the sun's rays up to the surface, where
@@ -270,21 +275,18 @@ export async function createWater(deep, pace = { late: 24 }) {
 
   /* ------------------------------------------------------------------ the pointer */
 
-  let seg = null; // where the pointer moved since the last frame
-  let drop = null; // a splash to drop
-  let px = null;
+  let px = null; // the pointer
   let py = null;
+  let tip = null; // what presses into the water: it follows the pointer a touch behind, so jerky moves make smooth waves
+  let drop = null; // a splash: it swells up over a tenth of a second
   let lastStir = -1e9; // when the water was last disturbed
   const inside = (y) => {
     const at = y + window.scrollY;
     return at >= deepTop && at <= deepBottom;
   };
   function moveTo(x, y) {
-    if (px !== null && inside(y)) {
-      seg = seg || { x0: px, y0: py, x1: x, y1: y, d: 0 };
-      seg.x1 = x;
-      seg.y1 = y;
-      seg.d += Math.hypot(x - px, y - py);
+    if (px === null) tip = { x, y };
+    else if (inside(y)) {
       lastStir = performance.now();
       wake();
     }
@@ -304,7 +306,7 @@ export async function createWater(deep, pace = { late: 24 }) {
   window.addEventListener('pointerdown', (e) => {
     if (!e.isPrimary || !inside(e.clientY)) return;
     if (e.target.closest && e.target.closest('input, textarea, select')) return;
-    drop = { x: e.clientX, y: e.clientY, big: e.pointerType === 'touch' ? 0.8 : 1 };
+    drop = { x: e.clientX, y: e.clientY, big: e.pointerType === 'touch' ? 0.8 : 1, left: 1 };
     lastStir = performance.now();
     wake();
   }, { passive: true });
@@ -325,21 +327,43 @@ export async function createWater(deep, pace = { late: 24 }) {
     use(gl, prog, values);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
-  function step(shift) {
-    const a = sim[cur];
-    const b = sim[1 - cur];
-    pass(simP, b, {
-      uH: a.tex,
-      uCell: [1 / a.w, 1 / a.h],
-      uShift: [0, -shift / H], // page scrolled down: the water moves up (uv y is up)
-      uPx: [W, H],
-      uSeg: seg ? [seg.x0, seg.y0, seg.x1, seg.y1] : [0, 0, 0, 0],
-      uSegP: seg && seg.d > 0 ? [coarse ? 10 : 7, Math.min(0.45, 0.03 + seg.d * 0.0065)] : [1, 0], // faster moves push harder
-      uDrop: drop ? [drop.x, drop.y, 13 * drop.big, 2.6 * drop.big] : [0, 0, 1, 0],
-    });
-    cur = 1 - cur;
-    seg = null;
-    drop = null;
+  const SPEED = 210; // of the waves, CSS pixels a second
+  const EVEN = 140; // how quickly small ripples even out
+  const LAST = 0.48; // seconds until a wave has lost about two thirds of its height
+  // The same water at any frame rate: dt seconds go by in steps of a 120th or so.
+  function ripple(dt, shift) {
+    let seg = null;
+    if (px !== null && tip) {
+      const k = 1 - Math.exp(-dt / 0.05);
+      const to = { x: tip.x + (px - tip.x) * k, y: tip.y + (py - tip.y) * k };
+      const d = Math.hypot(to.x - tip.x, to.y - tip.y);
+      const v = d / dt;
+      if (d > 0.05 && inside(to.y)) seg = { at: [tip.x, tip.y, to.x, to.y], hard: (0.6 * v) / (v + 400) }; // faster moves press harder, up to a point
+      tip = to;
+    }
+    const hit = drop ? Math.min(drop.left, dt / 0.1) : 0;
+    const n = Math.max(1, Math.ceil(dt * 120 - 0.2));
+    const t = dt / n;
+    for (let i = 0; i < n; i++) {
+      const a = sim[cur];
+      const b = sim[1 - cur];
+      pass(simP, b, {
+        uH: a.tex,
+        uCell: [1 / a.w, 1 / a.h],
+        uShift: [0, i ? 0 : -shift / H], // page scrolled down: the water moves up (uv y is up)
+        uPx: [W, H, Math.min(90, 0.12 * W)],
+        uK: [((SPEED / CELL) ** 2) * t, (EVEN / CELL ** 2) * t, Math.exp(-t / LAST), t],
+        uSeg: seg && !i ? seg.at : [0, 0, 0, 0],
+        uSegP: seg && !i ? [14, seg.hard] : [1, 0],
+        uDrop: drop && !i ? [drop.x, drop.y, 22 * drop.big, 4.2 * drop.big * hit] : [0, 0, 1, 0],
+      });
+      cur = 1 - cur;
+    }
+    if (drop) {
+      drop.y -= shift;
+      drop.left -= hit;
+      if (drop.left < 0.001) drop = null;
+    }
   }
 
   function frame(now) {
@@ -348,16 +372,13 @@ export async function createWater(deep, pace = { late: 24 }) {
     raf = requestAnimationFrame(frame);
     const y = window.scrollY;
     const moved = y !== lastY;
-    const calm = now - lastStir > 7000;
+    const calm = now - lastStir > 3500;
     odd = !odd;
     if (calm && !moved && odd && fresh) return; // calm water only needs half the frames
     const shift = y - lastY;
     lastY = y;
     const rip = waves && !calm;
-    if (rip) {
-      step(shift);
-      step(0);
-    }
+    if (rip) ripple(Math.max(0.004, Math.min(0.05, lastT ? (now - lastT) / 1000 : 0.016)), shift);
     if (moved || odd || calm || !fresh) { // the light drifts slowly: every other frame will do, unless the page moves
       const l = lightAt(y);
       pass(lightP, glow, { uN, uRes: [W, H], uT: (now / 1000) % 4000, uSun: [l.lx, l.ly, l.gain, l.deep], uHole: [l.hx, l.hr, l.hk, l.amb] });
