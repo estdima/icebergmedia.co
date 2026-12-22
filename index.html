@@ -6,7 +6,7 @@
 <title>Iceberg Media | Ads and campaigns for ecommerce brands</title>
 <meta name="description" content="Scroll-stopping ads for ecommerce brands, and we run your campaigns on Meta (Facebook and Instagram). Beat your current performance in 3 months, or we refund our fees.">
 <link rel="canonical" href="https://icebergmedia.co/">
-<meta name="theme-color" content="#0C2232">
+<meta name="theme-color" content="#94B6D2">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-48.png" sizes="48x48" type="image/png">
 <link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
@@ -23,204 +23,171 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Iceberg Media: Ads that truly work. An iceberg above and below the waterline.">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preload" href="assets/fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/special-gothic-condensed-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/special-gothic-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/css/site.css">
+<noscript><style>.site-header { position: absolute; }</style></noscript>
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 
-<header class="site-header">
-  <div class="header-in">
-    <a class="brand" href="#main" data-scroll="top" aria-label="Iceberg Media, back to top">
-      <img src="assets/img/logo-light.svg" alt="Iceberg Media" width="113" height="36">
-    </a>
-    <nav class="site-nav" id="site-nav" aria-label="Sections">
-      <a class="lnk nav-link" href="#ads" data-scroll>Ads</a>
-      <a class="lnk nav-link" href="#how" data-scroll>Process</a>
-      <a class="lnk nav-link" href="#guarantee" data-scroll>Guarantee</a>
-      <a class="lnk nav-link" href="#faq" data-scroll>FAQ</a>
-      <a class="lnk nav-link" href="#book" data-scroll>Contact</a>
-    </nav>
-    <div class="header-actions">
-      <a class="btn btn-navy btn-sm" href="#book" data-scroll>Book a call</a>
-    </div>
-  </div>
+<!-- Clear over the sky at the very top (.top), a solid bar anywhere else (site.js). -->
+<header class="site-header top">
+  <a class="brand" href="#main" data-scroll="top" aria-label="Iceberg Media, back to top">
+    <img src="assets/img/logo-dark.svg" alt="Iceberg Media" width="113" height="36">
+  </a>
+  <nav class="site-nav" id="site-nav" aria-label="Sections">
+    <a class="nav-link" href="#ads" data-scroll>Ads</a>
+    <a class="nav-link" href="#how" data-scroll>Process</a>
+    <a class="nav-link" href="#guarantee" data-scroll>Guarantee</a>
+    <a class="nav-link" href="#faq" data-scroll>FAQ</a>
+    <a class="nav-link" href="#book" data-scroll>Contact</a>
+  </nav>
+  <a class="btn header-book" href="#book" data-scroll>Book a call</a>
 </header>
 
 <main id="main" tabindex="-1">
 
-  <!-- 1. Hero: the dive. The page is pinned for two screens while the camera sinks below the waterline. -->
+  <!-- 1. Hero: the dive. The page is pinned for two screens while the camera sinks below the waterline. The headline
+       stands behind the iceberg, at the horizon: the photo, then the headline, then the iceberg cut out of the same
+       photo (.dive-tip) in front of it. As the camera sinks, the iceberg rises over the words and they set behind the
+       horizon. Where everything sits is worked out in site.css (.dive). -->
   <section class="dive" id="dive" aria-labelledby="hero-title">
     <div class="dive-stage" id="dive-stage">
       <div class="dive-scene" id="dive-scene" aria-hidden="true">
         <picture>
           <source media="(max-width: 760px)" type="image/webp" srcset="assets/img/iceberg-dive-1600.webp 1600w, assets/img/iceberg-dive-2400.webp 2400w" sizes="160vh">
           <source media="(max-width: 760px)" srcset="assets/img/iceberg-dive-1600.jpg 1600w, assets/img/iceberg-dive-2400.jpg 2400w" sizes="160vh">
-          <source type="image/webp" srcset="assets/img/iceberg-dive-1600.webp 1600w, assets/img/iceberg-dive-2400.webp 2400w, assets/img/iceberg-dive-3200.webp 3200w" sizes="(orientation: portrait) 160vh, 100vw">
-          <img id="dive-img" src="assets/img/iceberg-dive-2400.jpg" srcset="assets/img/iceberg-dive-1600.jpg 1600w, assets/img/iceberg-dive-2400.jpg 2400w, assets/img/iceberg-dive-3200.jpg 3200w" sizes="(orientation: portrait) 160vh, 100vw" alt="" width="3200" height="3200" fetchpriority="high">
+          <source type="image/webp" srcset="assets/img/iceberg-dive-1600.webp 1600w, assets/img/iceberg-dive-2400.webp 2400w, assets/img/iceberg-dive-3200.webp 3200w" sizes="(orientation: portrait) 160vh, 106vw">
+          <img id="dive-img" src="assets/img/iceberg-dive-2400.jpg" srcset="assets/img/iceberg-dive-1600.jpg 1600w, assets/img/iceberg-dive-2400.jpg 2400w, assets/img/iceberg-dive-3200.jpg 3200w" sizes="(orientation: portrait) 160vh, 106vw" alt="" width="3200" height="3200" fetchpriority="high">
         </picture>
-        <img class="dive-blur" id="dive-blur" src="assets/img/iceberg-dive-blur.webp" alt="" width="1200" height="1200" decoding="async">
+      </div>
+
+      <div class="dive-sky" id="dive-sky">
+        <h1 id="hero-title"><span>Ads that</span> <span>truly work.</span></h1>
+      </div>
+
+      <div class="dive-scene dive-front" id="dive-front" aria-hidden="true">
+        <picture>
+          <source media="(max-width: 760px)" type="image/webp" srcset="assets/img/iceberg-tip-1600.webp 542w, assets/img/iceberg-tip-2400.webp 813w" sizes="54vh">
+          <img class="dive-tip" src="assets/img/iceberg-tip-2400.webp" srcset="assets/img/iceberg-tip-1600.webp 542w, assets/img/iceberg-tip-2400.webp 813w, assets/img/iceberg-tip-3200.webp 1084w" sizes="(orientation: portrait) 54vh, 36vw" alt="" width="1084" height="606" fetchpriority="high">
+        </picture>
+        <img class="dive-blur" id="dive-blur" src="assets/img/iceberg-dive-blur.webp" alt="" width="1200" height="1200" decoding="async" fetchpriority="low">
         <div class="dive-sink"></div>
       </div>
 
       <div class="dive-line" id="dive-line">
-        <div class="wrap"><p>Below every great ad is the work you don't see.</p></div>
+        <p><span>Below every great ad is</span> <span>the work you don’t see.</span></p>
       </div>
 
-      <div class="hero" id="hero">
-        <div class="wrap" id="hero-text">
-          <h1 id="hero-title">Ads that truly work.</h1>
-          <div class="hero-cta">
-            <a class="btn btn-navy" href="#book" data-scroll>Book a call</a>
-            <a class="lnk" href="#ads" data-scroll>See sample ads</a>
-          </div>
-        </div>
+      <div class="hero-cta" id="hero-cta">
+        <a class="btn" href="#book" data-scroll>Book a call</a>
+        <a class="lnk" href="#ads" data-scroll>See sample ads</a>
       </div>
 
-      <div class="scroll-hint" id="scroll-hint" aria-hidden="true">
-        Scroll
-        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7 L9 12 L14 7"/></svg>
-      </div>
+      <div class="scroll-hint" id="scroll-hint" aria-hidden="true">Scroll<svg width="14" height="30" viewBox="0 0 14 30" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 0v28M1 22l6 6 6-6"/></svg></div>
     </div>
   </section>
 
   <div class="deep">
 
-    <!-- 2. Sample ads. The videos and their cover frames are in assets/ads/ (see README.md). -->
-    <section class="section" id="ads" tabindex="-1" aria-labelledby="ads-title">
-      <div class="wrap stack">
-        <div class="section-head reveal">
-          <span class="eyebrow">Sample ads</span>
-          <h2 class="h2" id="ads-title">Ads made to stop the scroll</h2>
-          <p class="lead">Sample ads made by Iceberg Media to show our style.</p>
-        </div>
+    <!-- 2. Sample ads: still images only. With motion on and a graphics card, site.js turns this row into a loop of
+         see-through 35mm film standing in the water, with these ads as its frames (assets/js/gl/reel.js): it turns with a
+         drag, a swipe, the arrows or the arrow keys. Without that, the row is a flat strip of the same film. Each ad is
+         an <img> in a <figure class="ad"> (see README.md). -->
+    <section class="ads" id="ads" tabindex="-1" aria-labelledby="ads-title">
+      <h2 class="huge reveal" id="ads-title"><span class="ln"><span>Ads made to</span></span> <span class="ln"><span>stop the scroll</span></span></h2>
 
-        <!-- The sample ads: still images only, no box, no captions. With motion on, site.js turns this row into a 3D reel:
-             the ads stand on a ring of see-through film and turn with a drag, a swipe, the arrows or the arrow keys (copies
-             fill the ring). Without it, one row, all the same height: the 9:16 ad beside the 4:5 ones (.ad-feed), falling
-             into place one after the other. Each ad is an <img> in its .ad-media (see README.md). -->
-        <div class="ads-row">
-          <figure class="ad ad-v ad-still reveal" data-ad="outerwear">
-            <div class="ad-media">
-              <img src="assets/ads/outerwear.webp" alt="Sample ad: a skier in an orange jacket standing in a whiteout" width="720" height="1280" loading="lazy" decoding="async">
-            </div>
-          </figure>
-          <figure class="ad ad-v ad-still ad-feed reveal" data-ad="black-friday">
-            <div class="ad-media">
-              <img src="assets/ads/black-friday.webp" alt="Sample Black Friday ad for a ski shop: 30% off everything, with a skier carving through fresh snow and a Shop the sale button" width="1080" height="1350" loading="lazy" decoding="async">
-            </div>
-          </figure>
-          <figure class="ad ad-v ad-still ad-feed reveal" data-ad="boot-fit">
-            <div class="ad-media">
-              <img src="assets/ads/boot-fit.webp" alt="Sample ski shop ad comparing a worn rental boot (smelly, painful, never fits) with a fitted boot (comfy, perfect fit, yours), with a Book your fit button" width="1080" height="1350" loading="lazy" decoding="async">
-            </div>
-          </figure>
-        </div>
+      <div class="ads-row" id="ads-row">
+        <figure class="ad"><img src="assets/ads/outerwear.webp" alt="Sample ad: a skier in an orange jacket standing in a whiteout" width="720" height="1280" loading="lazy" decoding="async"></figure>
+        <figure class="ad"><img src="assets/ads/black-friday.webp" alt="Sample Black Friday ad for a ski shop: 30% off everything, with a skier carving through fresh snow and a Shop the sale button" width="1080" height="1350" loading="lazy" decoding="async"></figure>
+        <figure class="ad"><img src="assets/ads/boot-fit.webp" alt="Sample ski shop ad comparing a worn rental boot (smelly, painful, never fits) with a fitted boot (comfy, perfect fit, yours), with a Book your fit button" width="1080" height="1350" loading="lazy" decoding="async"></figure>
+      </div>
 
-        <p class="ads-note reveal"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="9" cy="9" r="7.5"/><path d="M9 8v4.8"/><circle cx="9" cy="5.3" r="0.9" fill="currentColor" stroke="none"/></svg><span><strong>About these samples:</strong> they're proof of concept, made to show our style, not to sell a product. The ads we make for clients are built around your product and offer, optimized to convert, and look different.</span></p>
+      <div class="ads-foot" id="ads-foot">
+        <p class="lead">Sample ads made by Iceberg Media to show our style.</p>
+        <p class="ads-note"><strong>About these samples:</strong> they’re proof of concept, made to show our style, not to sell a product. The ads we make for clients are built around your product and offer, optimized to convert, and look different.</p>
+      </div>
 
-        <!-- "Run Ads like all the big brands": a faint row of well-known brands' logos, in one line (wrapping on phones).
-             Each is the brand's own logo shape, painted white (files in assets/img/brands/). -->
-        <div class="brands reveal">
-          <p class="eyebrow brands-label">Run Ads like all the big brands</p>
-          <ul class="brands-row">
-            <li><img class="b-mammut" src="assets/img/brands/mammut.svg" alt="Mammut" width="144" height="16"></li>
-            <li><img class="b-tnf" src="assets/img/brands/the-north-face.svg" alt="The North Face" width="72" height="34"></li>
-            <li><img class="b-arcteryx" src="assets/img/brands/arcteryx.svg" alt="Arc'teryx" width="123" height="20"></li>
-            <li><img class="b-nike" src="assets/img/brands/nike.svg" alt="Nike" width="83" height="29"></li>
-            <li><img class="b-adidas" src="assets/img/brands/adidas.svg" alt="Adidas" width="62" height="39"></li>
-          </ul>
-        </div>
+      <!-- "Run Ads like all the big brands": well-known brands' logos in one line. Each is the brand's own logo shape,
+           painted white (files in assets/img/brands/). -->
+      <div class="brands">
+        <p class="brands-label">Run Ads like all the big brands</p>
+        <ul class="brands-row">
+          <li><img class="b-mammut" src="assets/img/brands/mammut.svg" alt="Mammut" width="144" height="16"></li>
+          <li><img class="b-tnf" src="assets/img/brands/the-north-face.svg" alt="The North Face" width="72" height="34"></li>
+          <li><img class="b-arcteryx" src="assets/img/brands/arcteryx.svg" alt="Arc'teryx" width="123" height="20"></li>
+          <li><img class="b-nike" src="assets/img/brands/nike.svg" alt="Nike" width="83" height="29"></li>
+          <li><img class="b-adidas" src="assets/img/brands/adidas.svg" alt="Adidas" width="62" height="39"></li>
+        </ul>
       </div>
     </section>
 
-    <!-- 3. How it works. Three steps, each a big outlined number, a thin line icon, the title in two faces (serif, then
-         italic), what happens and a link. Without motion they sit in one framed row (stacked on phones). With motion
-         (site.js, .h-pin) the section is pinned for about four screens: the view pulls out of a laptop's screen (a
-         phone's, on phones) into the deep, the steps slide past in front of its blank screen one after another, then
-         the view goes back into the screen and on to the guarantee. The laptop is drawn on the canvas: no pictures. -->
-    <section class="section how" id="how" tabindex="-1" aria-labelledby="how-title">
+    <!-- 3. How it works: three steps, each with its title set as a lockup in two widths of one face. Without motion they are
+         three rows, each beside its big outlined number. With motion (site.js, .h-pin) the section is pinned for about four
+         screens: the view pulls out of a laptop's screen (a phone's, on phones) into the deep, the steps slide past in
+         front of its blank screen while hooks come down, are cut or win, then the view goes back into the screen and on to
+         the guarantee. The laptop, the phone and the hooks are 3D (assets/js/gl/device.js). -->
+    <section class="how" id="how" tabindex="-1" aria-labelledby="how-title">
       <div class="h-stage" id="h-stage">
-        <div class="h-shade" aria-hidden="true"></div>
-        <canvas class="h-device" id="h-device" width="0" height="0" aria-hidden="true"></canvas>
-        <div class="wrap stack h-wrap">
-          <div class="section-head h-head reveal" id="h-head">
-            <span class="eyebrow">How it works</span>
-            <h2 class="h2" id="how-title">Three steps, then we keep testing</h2>
-          </div>
-          <ol class="steps reveal" id="h-steps">
-            <li class="step reveal">
-              <div class="step-top">
-                <span class="step-n" aria-hidden="true">01</span>
-                <svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.75h17M8 3v4M16 3v4"/><path d="m9.2 15.1 2 2 3.9-4.1"/></svg>
+        <div class="h-nums" id="h-nums" aria-hidden="true"><span>1</span><span>2</span><span>3</span></div>
+        <canvas class="h-device" id="h-device" width="1" height="1" aria-hidden="true"></canvas>
+        <h2 class="huge h-head reveal" id="how-title"><span class="ln"><span>Three steps,</span></span> <span class="ln"><span>then we keep testing</span></span></h2>
+        <ol class="steps" id="h-steps">
+          <li class="step">
+            <h3 class="step-t"><span class="l1">Book a</span> <span class="l2">quick call</span></h3>
+            <div class="step-b">
+              <svg class="step-icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M23.5 10.5 17 11.6c-2.9.5-5 3-4.9 5.9C13 36.5 27.5 51 46.5 51.9c2.9.1 5.4-2 5.9-4.9l1.1-6.5-11.3-5.6-5.1 5c-5.9-2.9-10.1-7.1-13-13l5-5.1z"/><path d="M38 12c7.7 0 14 6.3 14 14M38 20c3.3 0 6 2.7 6 6"/></svg>
+              <div>
+                <p>We look at your brand, your products and the ads you run now.</p>
+                <a class="lnk" href="#book" data-scroll>Book a call</a>
               </div>
-              <h3 class="step-t">Book a <span class="it">quick call</span></h3>
-              <p>We look at your brand, your products and the ads you run now.</p>
-              <a class="step-link" href="#book" data-scroll>Book a call<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5.5 3l4 4-4 4"/></svg></a>
-            </li>
-            <li class="step reveal">
-              <div class="step-top">
-                <span class="step-n" aria-hidden="true">02</span>
-                <svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.75" y="7.25" width="4.75" height="9.5" rx="1.25"/><rect x="9.4" y="4.25" width="5.2" height="15.5" rx="1.4"/><rect x="16.5" y="7.25" width="4.75" height="9.5" rx="1.25"/><path d="m11.1 9.9 2.6 2.1-2.6 2.1z"/></svg>
+            </div>
+          </li>
+          <li class="step">
+            <h3 class="step-t"><span class="l1">We make and</span> <span class="l2">test hooks</span></h3>
+            <div class="step-b">
+              <svg class="step-icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="40" cy="10" r="4"/><path d="M40 14v26c0 8.3-6 14-13.5 14S13 48.3 13 41v-7"/><path d="M13 34l-5.5 8M13 34l6.5 6.5"/></svg>
+              <div>
+                <p>We test a minimum of 15 to 20 hooks per product on Facebook and Instagram.</p>
+                <a class="lnk" href="#ads" data-scroll>See sample ads</a>
               </div>
-              <h3 class="step-t">We make and <span class="it">test hooks</span></h3>
-              <p>We test a minimum of 15 to 20 hooks per product on Facebook and Instagram.</p>
-              <a class="step-link" href="#ads" data-scroll>See sample ads<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5.5 3l4 4-4 4"/></svg></a>
-            </li>
-            <li class="step reveal">
-              <div class="step-top">
-                <span class="step-n" aria-hidden="true">03</span>
-                <svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.5 20.5h17"/><path d="m3.75 15.75 5.5-5.5 4 4 6.75-6.75"/><path d="M14.5 7.5H20V13"/></svg>
+            </div>
+          </li>
+          <li class="step">
+            <h3 class="step-t"><span class="l1"><span class="cut" data-t="Cut losers,">Cut losers,</span></span> <span class="l2">scale winners</span></h3>
+            <div class="step-b">
+              <svg class="step-icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 8v48h48"/><path d="M16 45l12-13 9 8 18-23"/><path d="M44 16l11.5.5L55 28"/></svg>
+              <div>
+                <p>We drop what doesn’t sell and put your budget behind what does.</p>
+                <a class="lnk" href="#guarantee" data-scroll>Our guarantee</a>
               </div>
-              <h3 class="step-t">Cut losers, <span class="it">scale winners</span></h3>
-              <p>We drop what doesn’t sell and put your budget behind what does.</p>
-              <a class="step-link" href="#guarantee" data-scroll>Our guarantee<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5.5 3l4 4-4 4"/></svg></a>
-            </li>
-          </ol>
-          <div class="h-progress" aria-hidden="true">
-            <span class="h-cur" id="h-cur">01</span><span class="h-line"><i id="h-fill"></i></span><span class="h-tot">03</span>
-          </div>
-        </div>
+            </div>
+          </li>
+        </ol>
+        <div class="h-bar" aria-hidden="true"><i id="h-fill"></i></div>
       </div>
     </section>
 
-    <!-- 4. Guarantee: a silver coin beside the promise. With motion on, the section is pinned for
-         about a screen while the coin turns over from the middle of the screen to its place on the left, and the promise
-         slides up beside it (site.js). The coin is 3D (assets/js/coin.js, built with three.js from src/); until that has
-         loaded, or without WebGL, the same moves play with the flat seal (front) and the logo (back) below. -->
-    <section id="guarantee" tabindex="-1" aria-labelledby="guarantee-title">
+    <!-- 4. Guarantee: a silver coin beside the promise. With motion on, the section is pinned for about a screen while the
+         coin turns over from the middle of the screen to its place on the left, and the promise slides up beside it
+         (site.js). The coin is 3D (assets/js/gl/coin.js); until that has loaded, or without WebGL, the same moves play
+         with these two pictures of it: its front, and the logo on its back. -->
+    <section class="g" id="guarantee" tabindex="-1" aria-labelledby="guarantee-title">
       <div class="g-stage" id="g-stage">
-        <div class="guarantee reveal">
+        <div class="guarantee">
           <div class="g-seal" aria-hidden="true">
             <div class="g-coin" id="g-coin">
               <div class="g-flip" id="g-flip">
-                <svg class="g-face g-front" viewBox="-10 -10 220 220" focusable="false">
-                  <defs><path id="g-ring" d="M100 100m-71 0a71 71 0 1 1 142 0a71 71 0 1 1-142 0"/></defs>
-                  <circle cx="100" cy="100" r="107" fill="none" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="1.2" stroke-dasharray="1.5 5" stroke-linecap="round"/>
-                  <circle cx="100" cy="100" r="98" fill="#FFFFFF"/>
-                  <circle cx="100" cy="100" r="89" fill="none" stroke="#0C2232" stroke-opacity="0.22" stroke-width="1.2"/>
-                  <circle cx="100" cy="100" r="56" fill="none" stroke="#3A6F94" stroke-opacity="0.45" stroke-width="1.2"/>
-                  <text font-size="12.5" font-weight="600" letter-spacing="2.6" fill="#0C2232"><textPath href="#g-ring" xlink:href="#g-ring" textLength="440" lengthAdjust="spacing">RESULTS GUARANTEE • RESULTS GUARANTEE •</textPath></text>
-                  <text x="100" y="113" text-anchor="middle" font-size="54" font-weight="600" fill="#0C2232">3</text>
-                  <text x="100" y="134" text-anchor="middle" font-size="11" font-weight="600" letter-spacing="2.4" fill="#3A6F94">MONTHS</text>
-                </svg>
-                <svg class="g-face g-back" viewBox="-10 -10 220 220" focusable="false">
-                  <defs><path id="g-ring-b" d="M100 100m-71 0a71 71 0 1 1 142 0a71 71 0 1 1-142 0"/></defs>
-                  <circle cx="100" cy="100" r="107" fill="none" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="1.2" stroke-dasharray="1.5 5" stroke-linecap="round"/>
-                  <circle cx="100" cy="100" r="98" fill="#FFFFFF"/>
-                  <circle cx="100" cy="100" r="89" fill="none" stroke="#0C2232" stroke-opacity="0.22" stroke-width="1.2"/>
-                  <circle cx="100" cy="100" r="56" fill="none" stroke="#3A6F94" stroke-opacity="0.45" stroke-width="1.2"/>
-                  <text font-size="12.5" font-weight="600" letter-spacing="2.6" fill="#0C2232"><textPath href="#g-ring-b" xlink:href="#g-ring-b" textLength="440" lengthAdjust="spacing">ICEBERG MEDIA • ICEBERG MEDIA •</textPath></text>
-                  <g transform="translate(100 100) scale(1.03) translate(-60 -51.5)"><polygon points="36,66 50,42 56,48 62,10 74,38 84,66" fill="#0C2232"/><polygon points="40,72 80,72 73,87 60,93 47,87" fill="#3A6F94"/></g>
-                </svg>
+                <img class="g-face g-front" src="assets/img/coin-front.webp" alt="" width="640" height="640" loading="lazy" decoding="async">
+                <img class="g-face g-back" src="assets/img/coin-back.webp" alt="" width="640" height="640" loading="lazy" decoding="async">
               </div>
-              <canvas class="g-canvas" id="g-canvas" width="0" height="0"></canvas>
+              <canvas class="g-canvas" id="g-canvas" width="1" height="1"></canvas>
             </div>
           </div>
           <div class="g-text">
-            <span class="eyebrow g-in">Our guarantee</span>
-            <h2 class="h2 g-title g-in" id="guarantee-title">Beat your current performance in 3&nbsp;months, or we refund our fees.</h2>
-            <p class="g-body g-in">Before we start, we record how your ads perform right now. If we don't beat that within 3 months of working together, we refund our fees in full.</p>
+            <h2 class="g-title g-in" id="guarantee-title">Beat your current performance in 3&nbsp;months, or we refund our fees.</h2>
+            <p class="g-body g-in">Before we start, we record how your ads perform right now. If we don’t beat that within 3 months of working together, we refund our fees in full.</p>
             <div class="g-act g-in">
               <a class="btn btn-ice" href="#book" data-scroll>Book a call</a>
               <p class="g-fine">The refund covers our fees, not your ad spend. The guarantee applies when you commit to the first 3 months.</p>
@@ -232,25 +199,22 @@
 
     <!-- 5. FAQ. It sits in the start of the gradient that lightens towards Contact. -->
     <section class="faq" id="faq" tabindex="-1" aria-labelledby="faq-title">
-      <div class="section-head reveal">
-        <span class="eyebrow">FAQ</span>
-        <h2 class="h2" id="faq-title">Questions brands ask</h2>
-      </div>
-      <div class="faq-list reveal">
+      <h2 class="faq-title reveal" id="faq-title"><span class="ln"><span>Questions</span></span> <span class="ln"><span>brands ask</span></span></h2>
+      <div class="faq-list">
         <div class="faq-item">
-          <h3 class="faq-h"><button class="faq-q" type="button" aria-expanded="true" aria-controls="faq-a1" id="faq-q1"><span>Why should we trust a new agency?</span><span class="faq-icon" aria-hidden="true">+</span></button></h3>
-          <div class="faq-a open" id="faq-a1" role="region" aria-labelledby="faq-q1"><div><p>Because you don't carry the risk. If we don't beat your current ad performance within 3 months, we refund our fees in full.</p></div></div>
+          <h3 class="faq-h"><button class="faq-q" type="button" aria-expanded="true" aria-controls="faq-a1" id="faq-q1"><span>Why should we trust a new agency?</span><span class="faq-icon" aria-hidden="true"></span></button></h3>
+          <div class="faq-a open" id="faq-a1" role="region" aria-labelledby="faq-q1"><div><p>Because you don’t carry the risk. If we don’t beat your current ad performance within 3 months, we refund our fees in full.</p></div></div>
         </div>
         <div class="faq-item">
-          <h3 class="faq-h"><button class="faq-q" type="button" aria-expanded="false" aria-controls="faq-a2" id="faq-q2"><span>Do you just make the ads, or run them too?</span><span class="faq-icon" aria-hidden="true">+</span></button></h3>
+          <h3 class="faq-h"><button class="faq-q" type="button" aria-expanded="false" aria-controls="faq-a2" id="faq-q2"><span>Do you just make the ads, or run them too?</span><span class="faq-icon" aria-hidden="true"></span></button></h3>
           <div class="faq-a" id="faq-a2" role="region" aria-labelledby="faq-q2"><div><p>Both. We make the ads, then launch, test and scale them on Facebook and Instagram.</p></div></div>
         </div>
         <div class="faq-item">
-          <h3 class="faq-h"><button class="faq-q" type="button" aria-expanded="false" aria-controls="faq-a3" id="faq-q3"><span>How does the guarantee work?</span><span class="faq-icon" aria-hidden="true">+</span></button></h3>
-          <div class="faq-a" id="faq-a3" role="region" aria-labelledby="faq-q3"><div><p>Before we start, we record your current return on ad spend as the baseline. If we don't beat it within 3 months, we refund our fees in full (not your ad spend). Billing is month to month, and the guarantee covers brands that commit to the first 3 months.</p></div></div>
+          <h3 class="faq-h"><button class="faq-q" type="button" aria-expanded="false" aria-controls="faq-a3" id="faq-q3"><span>How does the guarantee work?</span><span class="faq-icon" aria-hidden="true"></span></button></h3>
+          <div class="faq-a" id="faq-a3" role="region" aria-labelledby="faq-q3"><div><p>Before we start, we record your current return on ad spend as the baseline. If we don’t beat it within 3 months, we refund our fees in full (not your ad spend). Billing is month to month, and the guarantee covers brands that commit to the first 3 months.</p></div></div>
         </div>
         <div class="faq-item">
-          <h3 class="faq-h"><button class="faq-q" type="button" aria-expanded="false" aria-controls="faq-a4" id="faq-q4"><span>How fast do we get ads?</span><span class="faq-icon" aria-hidden="true">+</span></button></h3>
+          <h3 class="faq-h"><button class="faq-q" type="button" aria-expanded="false" aria-controls="faq-a4" id="faq-q4"><span>How fast do we get ads?</span><span class="faq-icon" aria-hidden="true"></span></button></h3>
           <div class="faq-a" id="faq-a4" role="region" aria-labelledby="faq-q4"><div><p>Your first ads are ready 3 to 5 days after kickoff. We confirm the exact timeline on the call.</p></div></div>
         </div>
       </div>
@@ -265,14 +229,14 @@
         <div class="contact-spacer" aria-hidden="true"></div>
         <div class="contact-card" id="contact-card">
           <h2 id="contact-title">Contact us</h2>
-          <p class="intro">You'll speak directly with the founder. We reply the same day.</p>
+          <p class="intro">You’ll speak directly with the founder. We reply the same day.</p>
           <form id="contact-form" novalidate>
             <label class="field"><span class="sr-only">Name</span><input type="text" name="name" placeholder="Name" autocomplete="name" required maxlength="100"></label>
             <label class="field"><span class="sr-only">Company URL</span><input type="text" name="company" placeholder="Company URL" autocomplete="url" inputmode="url" maxlength="300"></label>
             <label class="field"><span class="sr-only">Email</span><input type="email" name="email" placeholder="Email" autocomplete="email" required maxlength="200"></label>
             <label class="field"><span class="sr-only">Notes</span><textarea name="notes" rows="5" placeholder="Notes" maxlength="3000"></textarea></label>
             <div class="hp" aria-hidden="true"><label>Leave this empty<input type="text" name="website_hp" tabindex="-1" autocomplete="off"></label></div>
-            <button class="btn btn-navy btn-block" type="submit">Book my call</button>
+            <button class="btn btn-block" type="submit">Book my call</button>
             <p class="form-status" id="form-status" role="status" aria-live="polite"></p>
             <p class="consent">By sending this, you agree to our <a href="privacy.html">privacy policy</a>.</p>
           </form>
@@ -293,14 +257,12 @@
 </main>
 
 <footer class="site-footer">
-  <div class="wrap footer-in">
+  <p class="footer-line">Speak directly to the founder</p>
+  <a class="footer-mail" href="mailto:dimitrius@icebergmedia.co">dimitrius@icebergmedia.co</a>
+  <div class="footer-base">
     <img class="footer-logo" src="assets/img/logo-dark.svg" alt="Iceberg Media" width="113" height="36" loading="lazy">
     <span class="footer-tag">Ads and campaigns for ecommerce brands</span>
-    <div class="footer-contact">
-      <span>Speak directly to the founder</span>
-      <a class="lnk lnk-light footer-mail" href="mailto:dimitrius@icebergmedia.co">dimitrius@icebergmedia.co</a>
-      <span class="footer-legal">© 2026 Iceberg Media · <a class="lnk lnk-light" href="privacy.html">Privacy policy</a></span>
-    </div>
+    <span class="footer-legal">© 2026 Iceberg Media · <a class="lnk" href="privacy.html">Privacy policy</a></span>
   </div>
 </footer>
 

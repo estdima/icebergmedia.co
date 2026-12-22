@@ -6,38 +6,48 @@ The Iceberg Media one-page website. Plain HTML, CSS and JavaScript: no build ste
 index.html          the page: dive hero, sample ads, how it works, guarantee, FAQ, contact, footer
 privacy.html        privacy policy
 404.html            page-not-found (uses /absolute paths on purpose)
-assets/css/site.css all styles (brand colours are at the top)
+assets/css/site.css all styles (the look, the colours and the fonts are at the top)
 assets/js/site.js   the dive, the ads reel, the laptop scene, the coin's moves, button glides, the header, Book a call,
                     reveals, FAQ, contact form
-assets/js/water.js  the water that ripples under the mouse (WebGL 2, loaded once the page is idle)
-assets/js/coin.js   the 3D guarantee coin (three.js), built from src/ (see "The guarantee coin")
-src/                the coin's source and build (npm), not part of the site
-assets/img/         logos and the two iceberg photos (WebP + JPG in several sizes)
-assets/fonts/       Outfit and Instrument Serif (the steps' titles), self-hosted; Instrument Serif's licence is beside it
+assets/js/gl/       the 3D scenes, plain WebGL 2 without a library, loaded after the page itself:
+                    reel.js (the film), device.js (the laptop, the phone, the hooks), coin.js, water.js; core.js is shared
+assets/img/         logos, the two iceberg photos (WebP + JPG in several sizes), the iceberg cut out of the first one
+                    (iceberg-tip), the laptop, the coin, the light in the water (caustic). email-logo.png is in the
+                    form's emails; logo-light.svg isn't used on the site
+assets/fonts/       Special Gothic in three widths, self-hosted, with its licence
 assets/ads/         the sample ads (still images, WebP)
+tools/              the scripts that made the pictures and the fonts; not part of the page (see "The tools")
 og-image.jpg        the preview image shown when the link is shared
 favicon.*, icon-*   the site icon for browser tabs, Google and phones. Google only takes icons in multiples of 48px (or SVG), so keep every linked icon at 48, 96, 192... (favicon.ico is for tools that only look there)
 CNAME, .nojekyll    GitHub Pages settings for icebergmedia.co
 ```
+
+## The look
+
+One dive from the sky to the deep and back. Poster lettering that fills the width of the screen, real light falling
+through deep water, silver things in front of it, and flat, square blocks of navy and ice for the buttons and the header.
+No boxes round the sections, no glows, no pill shapes and no small labels above the headings.
+
+The type is one family, Special Gothic: a narrow cut for the big headings, a wide one for the first line of each step,
+and the normal one for text. Its colours and sizes are variables at the top of `site.css`.
+
+The first screen is three layers: the photo, the headline, and the iceberg cut out of the same photo in front of it, so
+the peak stands between "truly" and "work." As the camera sinks, the iceberg rises over the words and they set behind the
+horizon. Where everything sits is worked out in `site.css` (`.dive`) for any screen; browsers that can, run the dive in
+CSS, and `site.js` moves it in the others.
+
 ## The sample ads
 
-Still images only (no video in this section), with no box and no captions. In `index.html` they are one row
-(`.ads-row`): the 9:16 ad, then the 4:5 ones (marked with the `ad-feed` class). With motion on, `site.js` turns the row
-into a reel: the ads stand on a ring of see-through film (drawn on a canvas, with sprocket holes), seen from a little
-above, and only the front of the ring is in view. A drag, a swipe, a sideways trackpad scroll, the arrow buttons, the
-arrow keys or a click on a side ad turns it, and it settles on the nearest ad. With only a few ads the ring shows each
-one more than once (the copies are hidden from screen readers). Without motion (reduced motion in the device's
-settings) the row stays a plain row, and on phones the ads stack.
-
-- `outerwear` (9:16, 720x1280), `black-friday` and `boot-fit` (4:5, 1080x1350), all in `assets/ads/` as WebP.
+Still images only, with no captions. In `index.html` they are one row (`.ads-row`). With motion on, `site.js` turns the
+row into a loop of see-through 35mm film with the ads as its frames (`gl/reel.js`), seen from a little above, with only
+the front of the loop in view. A drag, a swipe, a sideways trackpad scroll, the arrow buttons, the arrow keys or a click
+on a side ad turns it, and it settles on the nearest ad. With only a few ads the film shows each one more than once.
+Without motion or 3D, the row is a flat strip of the same film.
 
 To add or swap an ad: save it as WebP without metadata (stills come as 1080x1350 for 4:5, 1080x1920 for 9:16). With
 Python and Pillow: `Image.open('ad.jpg').save('assets/ads/name.webp', 'WEBP', quality=86, method=6)` (a WebP saved
-this way carries no camera details). Then add or edit its `<figure>` in `.ads-row` with an `alt` text that says what
-the ad shows; give 4:5 ads the `ad-feed` class. The reel takes any number of ads in any order. For the plain row
-(without motion), also set the column sizes in `site.css` (`.ads-row`: 0.5625fr for a 9:16 ad, 0.8fr for a 4:5 one).
-
-(`initAds` in `site.js` still plays a video ad if a figure has `data-video`, muted and only while visible, for later.)
+this way carries no camera details). Then add or edit its `<figure class="ad">` in `.ads-row`, with the picture's real
+`width` and `height` and an `alt` text that says what the ad shows. Any number of ads (up to 12), any shape, any order.
 
 Under the ads, "Run Ads like all the big brands" shows the Mammut, The North Face, Arc'teryx, Nike and Adidas logos,
 faint, in one line (wrapping on phones). They are shown as examples of big brands, not as clients. Each file in
@@ -46,53 +56,74 @@ so on) make them look the same size.
 
 ## How it works
 
-Three steps (`.steps`). Each has a big outlined number, a thin line icon (inline SVG), the title in two faces
-(Instrument Serif, then its italic in ice blue), what happens and a link. Without motion, and on screens too short for
-the scene, they sit in one framed row of three columns (stacked on phones).
+Three steps (`.steps`), each with its title in two widths of the same family, set to the same length, a thin line icon
+(inline SVG), what happens and a link. Without motion or 3D, and on screens too short for the scene, they are three rows,
+each beside a big outlined number.
 
-With motion, the section is pinned for about four screens (`initHow` in `site.js`, `.h-pin` in `site.css`). It starts
-as a plain screen with the heading: the screen of a laptop (a phone on phones held upright) seen from so close that it
-fills the view. Scrolling pulls the view back into the deep, where the laptop floats with a blank screen; the steps slide
-past in front of that screen one after another, with a progress line under it; then the view goes back into the screen
-and the guarantee follows. The laptop and phone are drawn on a canvas (no pictures), only when the view moves; the slow
-float is a CSS animation. The timeline (in screens of scroll) is at the top of `initHow`.
+With motion, the section is pinned for four screens (`initHow` in `site.js`, `.h-pin` in `site.css`). It starts as a
+plain screen with the heading: the screen of a laptop (a phone on phones held upright) seen from so close that it fills
+the view. Scrolling pulls the view back into the deep, where the laptop floats with a blank screen, and the steps slide
+past in front of it one after another. With step 2, fishing hooks come down around it; with step 3 the losers are cut and
+sink, and the winners stay. Then the guarantee's coin appears on the laptop's screen and the view goes back into it. The
+timeline (in screens of scroll) is at the top of `initHow`.
+
+If a step's words change, change `--w1` and `--w2` in `site.css` (how wide each line of the title is, in its own font
+size), so that both lines keep the same length.
 
 ## The guarantee coin
 
-A 3D silver coin (`assets/js/coin.js`): the front shows the 3 months seal, the back the Iceberg logo, engraved. With
-motion, the section is pinned for about a screen: the coin starts a little bigger in the middle, turns over once on its
-way to its place on the left, and the promise slides up beside it. It tilts towards the mouse (on touch screens it sways
-a little by itself). Until the coin has loaded, or without WebGL, the same moves play with the flat seal in
-`index.html`.
-
-coin.js is built from `src/coin.js` with three.js: `cd src && npm install && npm run build` (writes
-`assets/js/coin.js`). It loads once the page is idle, only on devices that get the WebGL parts (below).
+A struck silver coin (`gl/coin.js`): the front shows the 3 months seal, the back the Iceberg logo. The section starts
+while the view is still going into the laptop's screen, with the coin on it; then the coin turns over once on its way to
+its place on the left, and the promise slides up beside it. It tilts towards the mouse (on touch screens it sways a
+little by itself). Until it has loaded, or without 3D, the same moves play with two pictures of it. On screens where the
+whole promise doesn't fit, the section isn't pinned and the coin only turns over as it comes into view. There are no
+lines above or below the section, on purpose: they made the coin's moves look crooked.
 
 ## The water
 
-In the deep part (from the end of the dive to Contact) the water moves: the mouse leaves ripples and a click drops a
-splash; on phones a finger does the same. It is one WebGL 2 canvas behind those sections (`assets/js/water.js`), with
-soft drifting light. It lowers its own resolution if the device can't keep up, and stops while off screen.
+In the deep part (from the end of the dive to Contact) daylight falls through the water and slowly moves; the mouse
+leaves ripples and a click drops a splash; on phones a finger does the same. It is one canvas behind those sections
+(`gl/water.js`). The light changes on the way down the page (its plan is in `measure`): it dims behind small text and
+gathers behind the laptop and the coin. It lowers its own resolution if the device can't keep up, and stops while off
+screen.
 
-The WebGL parts (water and the 3D coin) only run on devices with a real graphics card and motion allowed (`gpu()` in
-`site.js`); the robots that test page speed and very old computers get the plain navy and the flat seal. Add `?gl` to
-the address to force WebGL on for tests.
+The 3D scenes only run on devices with a real graphics card, motion allowed and no data saver (`gpu()` in `site.js`); the
+robots that test page speed and very old computers get the still versions. Add `?gl` to the address to force them on for
+tests.
 
 ## Book a call, and button glides
 
-Book a call is always there: in the header, in the hero, in the first step, in the guarantee, and as a floating button
-at the bottom right while the header is away (from the end of the hero until Contact comes into view).
+Book a call is always there: in the header, in the hero, in the first step, in the guarantee, and as a block in the
+bottom right corner while the header is away (from the end of the hero until Contact comes into view; it also waits while
+the guarantee's own button is on the screen).
 
 A button or link that jumps down the page glides there without playing the animations on the way: for the glide the
 page switches to its finished, still version (`html.flat`, where the dive is its whole photo and each pinned section is
 one still screen), then switches back where it lands. A link from another page to a section (`/#faq`) lands in the same
 place as the button would.
 
+## The tools
+
+Nothing here is needed to run or change the page. They remake its pictures and fonts, and each says at the top what it
+needs and how to run it:
+
+```
+fonts.py            cuts Special Gothic down to the characters and widths the site uses
+iceberg-tip.py      cuts the iceberg out of the hero photo
+laptop.py           models and renders the laptop (Blender)
+coin-relief.py      draws the coin's two faces as reliefs
+coin-stills.js      takes the two still pictures of the finished coin
+caustic.py          works out the light that moving water throws on things
+og-image.js         draws the preview image for shared links from the page itself; run it again if the hero changes
+```
+
 ## Speed
 
-Everything below the first screen is set up right after the first paint, and fonts swap in. The ads load as they come
-near the screen; the Contact photo, the water and the coin load when the page is idle. A page-speed check (Lighthouse,
-2026-12-19) gave 98/100 on a slow phone and 100/100 on a computer, with no layout shifts.
+Everything below the first screen is set up right after the first paint, and fonts swap in. The ads load as
+they come near the screen; the Contact photo, the water and the 3D scenes load once the page is idle (or sooner, when
+their section comes near), and a scene gives its graphics memory back when its section is far away. A page-speed check
+(Lighthouse, 2026-12-22, on a local server that compresses like GitHub Pages) gave 97 to 98 out of 100 on a slow phone and
+100 on a computer, with no layout shifts, and 100 for accessibility.
 
 ## The contact form
 
