@@ -48,10 +48,15 @@ the front of the loop in view. A drag, a swipe, a sideways trackpad scroll, the 
 on a side ad turns it, and it settles on the nearest ad. With only a few ads the film shows each one more than once.
 Without motion or 3D, the row is a flat strip of the same film.
 
+The five samples are for made-up brands in five different niches: hot sauce (Loud Uncle), face cream (Ondée), running
+shoes (Pronk), dog beds (Oaf) and sofas (Stayput). The first one in the row is the one that faces the visitor when the
+film comes to rest, with the others on both sides. Neighbours have clearly different colours on purpose.
+
 To add or swap an ad: save it as WebP without metadata (stills come as 1080x1350 for 4:5, 1080x1920 for 9:16). With
-Python and Pillow: `Image.open('ad.jpg').save('assets/ads/name.webp', 'WEBP', quality=86, method=6)` (a WebP saved
-this way carries no camera details). Then add or edit its `<figure class="ad">` in `.ads-row`, with the picture's real
-`width` and `height` and an `alt` text that says what the ad shows. Any number of ads (up to 12), any shape, any order.
+Python and Pillow: `Image.open('ad.png').save('assets/ads/name.webp', 'WEBP', quality=80, method=6)` (a WebP saved
+this way carries no camera details; aim for under 200 KB). Then add or edit its `<figure class="ad">` in `.ads-row`,
+with the picture's real `width` and `height` and an `alt` text that says what the ad shows. Any number of ads (up to
+12), any shape, any order.
 
 Under the ads, "Run Ads like all the big brands" shows the Mammut, The North Face, Arc'teryx, Nike and Adidas logos,
 faint, in one line (wrapping on phones). They are shown as examples of big brands, not as clients. Each file in
