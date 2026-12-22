@@ -718,6 +718,20 @@
     else window.addEventListener('load', go);
   }
 
+  // Tells fn(true) when el comes within `margin` of the screen, and fn(false) when it leaves. (root: document makes the
+  // margin count in a frame on another site too, such as a preview of this page.)
+  function watchNear(el, margin, fn) {
+    const told = (en) => fn(en[en.length - 1].isIntersecting);
+    let eye;
+    try {
+      eye = new IntersectionObserver(told, { root: document, rootMargin: margin });
+    } catch (err) { // older browsers only take an element there
+      eye = new IntersectionObserver(told, { rootMargin: margin });
+    }
+    eye.observe(el);
+    return eye;
+  }
+
   const scene = (name) => import(new URL('gl/' + name + '.js', HERE).href);
   const pictures = new Map();
   function picture(path) { // a picture from assets/, loaded once
@@ -737,9 +751,11 @@
      its graphics memory back when the section is far away, so a phone never holds more than it needs.
      - el: the section; load(): makes the scene (a promise of an object with rest(), which lets go of its memory)
      - size(scene, dpr): called before the first frame, after a change of size, and when the section comes back
-     - frame(scene, now, dt): one frame; it returns true while something moves (then every frame is drawn, else every other)
+     - frame(scene, now, dt, odd): one frame (odd: true on every second one, for what may move at half the rate)
+     - settle(): ends its moves at once, where the scroll says; called when the section leaves the screen or comes back,
+       perhaps in one jump (End, the scrollbar), because the next scene may stand on this one
      If many frames take too long, it lowers the resolution by itself. */
-  function stageScene({ el, load, size, frame, most = 3.2e6, area }) {
+  function stageScene({ el, load, size, frame, settle, most = 3.2e6, area }) {
     let sc = null;
     let asked = false;
     let near = false;
@@ -786,22 +802,24 @@
       }).catch((err) => { if (window.console) console.error(err); });
     };
     if ('IntersectionObserver' in window) {
-      new IntersectionObserver((en) => {
-        near = en[en.length - 1].isIntersecting;
+      watchNear(el, '20% 0px 20% 0px', (is) => {
+        if (is !== near && settle && !flat) settle();
+        near = is;
         if (near) wake();
-      }, { rootMargin: '20% 0px 20% 0px' }).observe(el);
-      new IntersectionObserver((en) => {
-        if (en[en.length - 1].isIntersecting) fetchIt();
+      });
+      watchNear(el, '150% 0px 150% 0px', (is) => {
+        if (is) fetchIt();
         else if (sc && sized) {
           sized = false;
           sc.rest();
         }
-      }, { rootMargin: '150% 0px 150% 0px' }).observe(el);
+      });
     }
     whenIdle(fetchIt, 4000);
     document.addEventListener('visibilitychange', wake);
     return {
       wake,
+      away: () => !near,
       resize() { sized = false; wake(); },
       drop() { sc = null; },
       reload() {
@@ -845,13 +863,11 @@
     };
     whenIdle(load, 3000);
     if ('IntersectionObserver' in window) {
-      const io2 = new IntersectionObserver((en) => {
-        if (en[en.length - 1].isIntersecting) {
-          io2.disconnect();
-          load();
-        }
-      }, { rootMargin: '60% 0px 60% 0px' });
-      io2.observe(deep);
+      const eye = watchNear(deep, '60% 0px 60% 0px', (is) => {
+        if (!is) return;
+        eye.disconnect();
+        load();
+      });
     }
   }
 
@@ -1100,7 +1116,7 @@
   // A button glide lands on the first step (land); on its flat page the section is one still screen of that.
   // look: where the coin on the screen is, from the middle of the page (x, y), how big (s) and how clear (a).
   const how = {
-    on: false, pinned: false, top: 0, total: 0, travel: 0, over: 0, land: 0.3, sec: null, sync: null, seamless: null, look: { x: 0, y: 0, s: 1, a: 1 },
+    on: false, pinned: false, top: 0, total: 0, travel: 0, over: 0, land: 0.3, sec: null, sync: null, seamless: null, catchUp: null, look: { x: 0, y: 0, s: 1, a: 1 },
   };
   const HOW_RUN = 4; // how long it plays, in screens of scroll
   const COIN_LEAD = 0.9; // the last part of it, over which the guarantee's section is already there, holding the coin
@@ -1304,12 +1320,18 @@
         if (sc && M.phone === (kind === 'phone')) show(sc, q, now);
         else if (coin.over) follow(q);
       },
+      settle,
     });
-    how.sync = () => {
+    function settle() {
+      if (!M) return;
       q = target();
+      render(q);
+      if (coin.over) follow(q);
+    }
+    how.catchUp = () => { if (life.away()) settle(); };
+    how.sync = () => {
       drawn = -1;
-      if (M) render(q);
-      if (M && coin.over) follow(q);
+      settle();
       life.draw(performance.now());
       life.wake();
     };
@@ -1506,13 +1528,18 @@
           if (!holder.classList.contains('g-3d')) holder.classList.add('g-3d');
         } else flip.style.transform = 'rotateX(' + (-tx).toFixed(4) + 'rad) rotateY(' + (spin + ty).toFixed(4) + 'rad)';
       },
+      settle,
     });
+    function settle() {
+      if (coin.over) how.catchUp(); // a jump may have passed the laptop by, whose screen the coin stands on
+      q = target();
+      place(q);
+    }
     // The laptop's screen, with the coin on it, has moved.
     coin.follow = () => { if (q >= 0 && !flat) place(q); };
     // After the page switches to or from a glide's flat version: the state for the new spot, at once.
     coin.sync = () => {
-      q = target();
-      place(q);
+      settle();
       life.draw(performance.now());
       life.wake();
     };
