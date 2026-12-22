@@ -20,6 +20,30 @@
     const t = clamp((x - a) / (b - a));
     return t * t * (3 - 2 * t);
   };
+  // A value that is drawn after its aim as if by a damped spring: it sets off softly, arrives softly and doesn't swing
+  // back, at any frame rate. w: how stiff (it trails a steady move by 2/w seconds); most: its top speed, per second.
+  const follower = (w, most = Infinity) => ({
+    at: 0,
+    v: 0,
+    w,
+    set(to) {
+      this.at = to;
+      this.v = 0;
+    },
+    step(to, dt) {
+      const from = this.at;
+      const b = this.v + this.w * (from - to);
+      const k = Math.exp(-this.w * dt);
+      this.at = to + (from - to + b * dt) * k;
+      this.v = (this.v - this.w * b * dt) * k;
+      const way = this.at - from;
+      if (Math.abs(way) > most * dt) {
+        this.at = from + Math.sign(way) * most * dt;
+        this.v = Math.sign(way) * most;
+      }
+    },
+  });
+  const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); // fingers: the scroll is smooth by itself
   // An element's place on the page. Unlike getBoundingClientRect it ignores transforms, so moves don't shift it.
   const docTop = (el) => {
     let y = 0;
@@ -465,13 +489,26 @@
     requestAnimationFrame(step);
   }
 
-  // Fetch and decode the Contact photo before a glide reaches it.
+  // Fetch and decode the Contact photo (and, where it shows, the iceberg cut out of it) before a glide reaches it.
   function warmContact() {
-    const im = document.querySelector('#contact-photo img');
-    if (!im || im.dataset.warm) return;
-    im.dataset.warm = '1';
-    im.loading = 'eager';
-    if (im.decode) im.decode().catch(() => {});
+    document.querySelectorAll('.contact img').forEach((im) => {
+      if (im.dataset.warm || !im.offsetWidth) return;
+      im.dataset.warm = '1';
+      im.loading = 'eager';
+      if (im.decode) im.decode().catch(() => {});
+    });
+  }
+
+  // How far below the top of the window a section lands: just under the fixed header. Contact starts with empty sky, so
+  // there it is the first words that land under the header, closer to it where the screen is low, for the button to fit.
+  function landing(el) {
+    const header = document.querySelector('.site-header');
+    const under = header ? header.offsetHeight : 0;
+    if (el.id !== 'book') return under;
+    const button = el.querySelector('[type="submit"]');
+    const first = Math.min(...[$('contact-title'), $('contact-in')].map((x) => x.getBoundingClientRect().top));
+    const room = button ? window.innerHeight - under - (button.getBoundingClientRect().bottom - first) : 32;
+    return under + Math.max(0, Math.min(16, room - 16)) - (first - el.getBoundingClientRect().top);
   }
 
   function goTo(id) {
@@ -479,15 +516,13 @@
     const el = id === 'top' ? null : $(id);
     if (id !== 'top' && !el) return;
     const my = ++tok;
-    // Sections land just below the fixed header; Contact starts with its own sky band, so it lands at the top. A pinned
-    // section lands on its landing state (the guarantee: the coin in its place and the whole promise there).
-    const header = document.querySelector('.site-header');
-    const offset = el && id !== 'book' && header ? header.offsetHeight : 0;
+    // Sections land just below the fixed header. A pinned section lands on its landing state (the guarantee: the coin in
+    // its place and the whole promise there).
     const scene = el ? pins.find((s) => s.pinned && s.sec === el) : null;
     const endAt = () => {
       if (!el) return 0;
       if (scene) return flat ? toFlat(scene.top) : scene.top + scene.land * scene.total;
-      return Math.max(0, Math.min(maxScroll(), el.getBoundingClientRect().top + window.scrollY - offset));
+      return Math.max(0, Math.min(maxScroll(), el.getBoundingClientRect().top + window.scrollY - landing(el)));
     };
     const done = () => {
       // back to the pinned page at the same spot (a pinned section: exactly at its landing state, whatever the rounding)
@@ -592,7 +627,7 @@
     window.addEventListener('resize', () => { if (!rraf) rraf = requestAnimationFrame(() => { rraf = 0; remeasure(); }); });
     window.addEventListener('load', remeasure);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(remeasure);
-    if ('ResizeObserver' in window) new ResizeObserver(remeasure).observe(document.body); // e.g. a FAQ answer opening
+    onHeight(remeasure); // e.g. a FAQ answer has opened
     remeasure();
   }
 
@@ -678,7 +713,7 @@
     let rraf = 0;
     window.addEventListener('resize', () => { if (!rraf) rraf = requestAnimationFrame(() => { rraf = 0; measure(); }); });
     window.addEventListener('load', measure);
-    if ('ResizeObserver' in window) new ResizeObserver(measure).observe(document.body);
+    onHeight(measure);
     measure();
   }
 
@@ -739,7 +774,7 @@
       pictures.set(path, new Promise((ok, no) => {
         const im = new Image();
         im.decoding = 'async';
-        im.onload = () => ok(im);
+        im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => ok(im));
         im.onerror = () => no(new Error('not loaded: ' + path));
         im.src = new URL('../' + path, HERE).href;
       }));
@@ -748,8 +783,9 @@
   }
 
   // How long the browser takes from one frame to the next while nothing is drawn: 8 to 17 ms, or 33 where it saves power (a
-  // phone or a laptop low on battery). Only frames that come later than `late` are slow because of the drawing.
-  const pace = { late: 24 };
+  // phone or a laptop low on battery). Only frames that come later than `late` are slow because of the drawing. cut: the
+  // share of the full resolution that the scenes have found they can draw at here; the next one starts with it.
+  const pace = { late: 24, cut: 1 };
   function takePace() {
     const gaps = [];
     let last = 0;
@@ -765,51 +801,105 @@
     requestAnimationFrame(tick);
   }
 
-  /* One scene's life. It draws only while its section is on (or close to) the screen and the tab is visible, and gives
-     its graphics memory back when the section is far away, so a phone never holds more than it needs.
-     - el: the section; load(): makes the scene (a promise of an object with rest(), which lets go of its memory)
+  // Some work for the scenes is done only once but takes longer than a frame: making a scene, handing its pictures to the
+  // graphics card, and above all its first frame (that is when the card's own programs are made, on an iPhone too). In the
+  // middle of a swipe the picture would stall. So everything is done ahead of time, one piece after another, while the
+  // page stands still: `await turn()` before each piece. Only a scene that is about to come up (soon) doesn't wait.
+  let movedAt = -1e9; // when the page last moved
+  let held = false; // a finger is on the screen
+  window.addEventListener('scroll', () => { movedAt = performance.now(); }, { passive: true });
+  window.addEventListener('touchstart', () => { held = true; }, { passive: true });
+  ['touchend', 'touchcancel'].forEach((t) => window.addEventListener(t, (e) => { held = e.touches.length > 0; }, { passive: true }));
+  const waiting = [];
+  let calling = false;
+  function call() {
+    const still = !held && performance.now() - movedAt > 160;
+    const first = Math.max(waiting.findIndex((w) => w.soon()), still ? 0 : -1);
+    if (first < 0) {
+      setTimeout(call, 40);
+      return;
+    }
+    const { soon, ok } = waiting.splice(first, 1)[0];
+    const go = () => {
+      ok();
+      calling = waiting.length > 0;
+      if (calling) setTimeout(call, 0);
+    };
+    if (window.requestIdleCallback && !soon()) requestIdleCallback(go, { timeout: 200 });
+    else setTimeout(go, 0);
+  }
+  const turns = (soon) => () => new Promise((ok) => {
+    waiting.push({ soon, ok });
+    if (calling) return;
+    calling = true;
+    setTimeout(call, 0);
+  });
+
+  /* One scene's life. It is made ready while the page is still at rest, with its canvas and its first frame, and draws only
+     while its section is on (or close to) the screen and the tab is visible. Far away it gives its graphics memory back,
+     so a phone never holds much more than it needs.
+     - el: the section; load(turn): makes the scene, a promise of an object with warm(), which draws everything it has once,
+       unseen, and rest(), which lets go of its memory
      - size(scene, dpr): called before the first frame, after a change of size, and when the section comes back
-     - frame(scene, now, dt, odd): one frame (odd: true on every second one, for what may move at half the rate)
+     - frame(scene, now, dt, odd): one frame (odd: true on every second one, for what may move at half the rate, and
+       whenever it has to be drawn)
      - settle(): ends its moves at once, where the scroll says; called when the section leaves the screen or comes back,
        perhaps in one jump (End, the scrollbar), because the next scene may stand on this one
-     If many frames come late, it draws fewer pixels, in three steps; if that doesn't help, something else is slow, and it
-     draws them all again. */
+     If frames keep coming late, it draws fewer pixels, in three steps; if that doesn't help, something else is slow, and
+     it draws them all again. */
   function stageScene({ el, load, size, frame, settle, area, most = 3.2e6, sharp = (dpr) => Math.min(dpr, 2) }) {
     let sc = null;
     let asked = false;
     let near = false;
+    let soon = false;
+    let far = true;
     let sized = false;
     let raf = 0;
     let last = 0;
     let odd = false;
     let slow = 0; // frames that came late, less those that didn't
     let gap = 0; // the time from frame to frame, on average
-    let cut = 1; // the share of the full resolution
+    let cut = 0; // the share of the full resolution
     let before = 0; // the gap at full resolution
     let done = forced;
+    const turn = turns(() => soon);
+    const draw = (now) => { if (sc && sized) frame(sc, now, 0, true); };
+    const grow = () => {
+      sized = true;
+      if (!cut) cut = pace.cut;
+      const [w, h] = area();
+      size(sc, Math.min(sharp(window.devicePixelRatio || 1), Math.sqrt(most / Math.max(1, w * h))) * cut);
+    };
+    // The canvas at its size and one unseen frame, ahead of time.
+    const prepare = async () => {
+      await turn();
+      if (!sc || sized || far) return;
+      grow();
+      await turn();
+      if (!sc || !sized) return;
+      sc.warm();
+      if (near) draw(performance.now());
+    };
     const loop = (now) => {
       raf = 0;
       if (!near || document.hidden) return;
       raf = requestAnimationFrame(loop);
       odd = !odd;
       const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
-      if (sc && !sized) {
-        sized = true;
-        const [w, h] = area();
-        size(sc, Math.min(sharp(window.devicePixelRatio || 1), Math.sqrt(most / Math.max(1, w * h))) * cut);
-      }
+      const fresh = !!sc && !sized; // a change of size empties the canvas: it is drawn in this very frame
+      if (fresh) grow();
       if (last) {
-        gap += (Math.min(200, now - last) - gap) * 0.06;
+        gap += (Math.min(200, now - last) - gap) * (gap ? 0.06 : 1);
         slow = Math.max(0, slow + (now - last > pace.late ? 1 : -1));
       }
       last = now;
-      frame(sc, now, dt, odd);
-      if (slow > 40 && sc && !done) {
+      frame(sc, now, dt, odd || fresh);
+      if (slow > 18 && sc && !done) {
         if (cut === 1) before = gap;
-        if (cut > 0.5) cut *= 0.78;
+        if (cut > 0.5) pace.cut = cut *= 0.78;
         else {
           done = true;
-          if (gap > 0.85 * before) cut = 1;
+          if (before && gap > 0.85 * before) pace.cut = cut = 1;
         }
         slow = 0;
         sized = false;
@@ -824,10 +914,11 @@
     const fetchIt = () => {
       if (asked || !gpu()) return;
       asked = true;
-      load().then((made) => {
+      load(turn).then((made) => {
         sc = made;
         sized = false;
         wake();
+        prepare();
       }).catch((err) => { if (window.console) console.error(err); });
     };
     if ('IntersectionObserver' in window) {
@@ -836,20 +927,34 @@
         near = is;
         if (near) wake();
       });
-      watchNear(el, '150% 0px 150% 0px', (is) => {
-        if (is) fetchIt();
-        else if (sc && sized) {
-          sized = false;
-          sc.rest();
+      watchNear(el, '80% 0px 80% 0px', (is) => { soon = is; });
+      watchNear(el, '250% 0px 250% 0px', (is) => {
+        far = !is;
+        if (is) {
+          fetchIt();
+          if (sc) prepare();
+        } else if (sc && sized) {
+          turn().then(() => {
+            if (!far || !sc || !sized) return;
+            sized = false;
+            sc.rest();
+          });
         }
       });
     }
-    whenIdle(fetchIt, 4000);
+    whenIdle(() => {
+      far = false; // made ready now, wherever it is: let go of again once it has been near and is far away
+      fetchIt();
+    }, 4000);
     document.addEventListener('visibilitychange', wake);
     return {
       wake,
       away: () => !near,
-      resize() { sized = false; wake(); },
+      resize() {
+        sized = false;
+        wake();
+        if (sc && !near) prepare();
+      },
       drop() { sc = null; },
       reload() {
         if (!sc) return;
@@ -857,8 +962,19 @@
         asked = false;
         fetchIt();
       },
-      draw(now) { if (sc && sized) frame(sc, now, 0, false); },
+      draw,
     };
+  }
+
+  // Runs fn when the page's height has changed and come to rest (an answer of the FAQ changes it twice: as it sets off and
+  // as it arrives, 480 ms later).
+  function onHeight(fn) {
+    if (!('ResizeObserver' in window)) return;
+    let timer = 0;
+    new ResizeObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(fn, 560);
+    }).observe(document.body);
   }
 
   // Runs fn (once a frame at most) whenever the page's layout may have changed.
@@ -868,7 +984,7 @@
     window.addEventListener('resize', queue);
     window.addEventListener('load', queue);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(queue);
-    if ('ResizeObserver' in window) new ResizeObserver(queue).observe(document.body);
+    onHeight(queue);
   }
 
   // The mouse, from -1 to 1 across and down the screen; null while there is none (touch screens).
@@ -885,16 +1001,18 @@
     const deep = document.querySelector('.deep');
     if (!deep || !root.classList.contains('anim')) return;
     let asked = false;
+    let soon = false;
     const load = () => {
       if (asked || !gpu()) return;
       asked = true;
-      scene('water').then((m) => m.createWater(deep, pace)).catch((err) => { if (window.console) console.error(err); });
+      scene('water').then((m) => m.createWater(deep, { pace, turn: turns(() => soon) })).catch((err) => { if (window.console) console.error(err); });
     };
     whenIdle(load, 3000);
     if ('IntersectionObserver' in window) {
       const eye = watchNear(deep, '60% 0px 60% 0px', (is) => {
         if (!is) return;
         eye.disconnect();
+        soon = true;
         load();
       });
     }
@@ -945,10 +1063,12 @@
     });
     set -= GAP / 2; // one round of the ads
 
-    let pos = mid[0]; // the place on the film that faces us
-    let target = pos;
-    let vel = 0;
-    let stiff = 70; // a spring towards the target: stiffer for the arrows, softer for the first sweep in
+    const SWIFT = 8.4; // how the film follows its target: this for the arrows and a fling,
+    const SOFT = 3.7; // this for the first sweep in
+    const film = follower(SWIFT); // film.at: the place on the film that faces us
+    film.set(mid[0]);
+    let target = film.at;
+    let drawnAt = target; // where it was drawn last, for its blur
     let drag = null;
     let wheelHold = false;
     let unit = 400; // an ad's height at the front, in pixels
@@ -971,7 +1091,7 @@
       const to = (i + n + mid.length) % mid.length;
       const way = (((mid[to] - mid[i]) * n) % set + set) % set || set;
       target += d + n * way;
-      stiff = 70;
+      film.w = SWIFT;
       label();
       life.wake();
     }
@@ -980,37 +1100,38 @@
     const life = stageScene({
       el: view,
       area: () => [view.clientWidth, view.clientHeight],
-      async load() {
+      async load(turn) {
         const [mod, ...ads] = await Promise.all([
           scene('reel'),
           ...imgs.map((im) => picture(im.getAttribute('src').replace(/^.*assets\//, '')).then((img) => ({ img, ratio: im.width / im.height }))),
           document.fonts.load("600 40px 'Special Gothic'"),
         ]);
         ads.pop(); // the font
-        sc = await mod.createReel(canvas, { ads, font: "'Special Gothic'", lost: plain });
+        sc = await mod.createReel(canvas, { ads, font: "'Special Gothic'", lost: plain, turn });
         requestAnimationFrame(enter);
         return sc;
       },
-      size(film, dpr) {
+      size(reel, dpr) {
         const w = view.clientWidth;
         const h = view.clientHeight;
         const phone = window.matchMedia('(max-aspect-ratio: 20/21)').matches; // the same limit as in site.css
         unit = phone ? h / 1.72 : 0.47 * h; // (--reel-h in site.css)
-        film.size(w, h, dpr, { unit, cy: (phone ? 0.51 : 0.6) * h });
+        reel.size(w, h, dpr, { unit, cy: (phone ? 0.51 : 0.6) * h });
       },
-      frame(film, now, dt, odd) {
+      frame(reel, now, dt, odd) {
         let moving = !!drag || wheelHold;
-        if (!moving && target !== pos) {
+        if (!moving && target !== film.at) {
           moving = true;
-          vel += (stiff * (target - pos) - 2 * Math.sqrt(stiff) * vel) * dt;
-          pos += vel * dt;
-          if (Math.abs(target - pos) < 0.0002 && Math.abs(vel) < 0.002) {
-            pos = target;
-            vel = 0;
-            stiff = 70;
+          film.step(target, dt);
+          if (Math.abs(target - film.at) < 0.0002 && Math.abs(film.v) < 0.002) {
+            film.set(target);
+            film.w = SWIFT;
           }
         }
-        if (film && (moving || odd)) film.draw(pos, now / 1000);
+        // While it runs, a picture shows the bit of its way that a camera would catch: 1/90 of a second.
+        const speed = dt ? (film.at - drawnAt) / dt : 0;
+        drawnAt = film.at;
+        if (reel && (moving || odd)) reel.draw(film.at, now / 1000, speed / 90);
       },
     });
     const under = (e) => {
@@ -1032,9 +1153,9 @@
       const go = () => {
         view.classList.add('in');
         if (gliding || flat) return;
-        pos = target - 1.9;
-        vel = 0;
-        stiff = 14;
+        film.set(target - 1.9);
+        film.w = SOFT;
+        drawnAt = film.at;
         life.wake();
       };
       if (!('IntersectionObserver' in window)) return go();
@@ -1051,7 +1172,7 @@
     view.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       drag = null;
-      const start = { id: e.pointerId, x0: e.clientX, y0: e.clientY, p0: pos, vx: 0, lx: e.clientX, lt: performance.now() };
+      const start = { id: e.pointerId, x0: e.clientX, y0: e.clientY, p0: film.at, vx: 0, lx: e.clientX, lt: performance.now() };
       const move = (ev) => {
         if (ev.pointerId !== start.id) return;
         const dx = ev.clientX - start.x0;
@@ -1059,8 +1180,7 @@
           if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(ev.clientY - start.y0)) return;
           drag = start;
           start.x0 = ev.clientX;
-          start.p0 = pos;
-          vel = 0;
+          start.p0 = film.at;
           view.classList.add('drag');
           try { view.setPointerCapture(start.id); } catch (err) { /* fine */ }
         }
@@ -1068,7 +1188,8 @@
         start.vx = 0.7 * start.vx + 0.3 * (((ev.clientX - start.lx) / Math.max(1, now - start.lt)) * 1000);
         start.lx = ev.clientX;
         start.lt = now;
-        pos = target = start.p0 - (ev.clientX - start.x0) / unit;
+        target = start.p0 - (ev.clientX - start.x0) / unit;
+        film.set(target);
         label();
         life.wake();
       };
@@ -1079,13 +1200,13 @@
         if (drag) {
           drag = null;
           const v = performance.now() - start.lt > 80 ? 0 : -start.vx / unit; // a fling carries on by up to two ads
-          target = snap(pos + Math.max(-1.7, Math.min(1.7, v * 0.2)));
-          vel = v;
+          target = snap(film.at + Math.max(-1.7, Math.min(1.7, v * 0.2)));
+          film.v = v;
         } else if (ev.type === 'pointerup') {
           const at = under(ev); // a click on an ad at the side brings it to the front
-          if (at !== null && Math.abs(at) > 0.25) target = snap(pos + at);
+          if (at !== null && Math.abs(at) > 0.25) target = snap(film.at + at);
         }
-        stiff = 70;
+        film.w = SWIFT;
         label();
         life.wake();
       };
@@ -1102,14 +1223,13 @@
       const dx = e.deltaX || (e.shiftKey ? e.deltaY : 0);
       if (!dx || Math.abs(dx) < Math.abs(e.shiftKey ? 0 : e.deltaY)) return;
       e.preventDefault();
-      pos += (dx * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? view.clientWidth : 1)) / unit;
-      target = pos;
-      vel = 0;
+      target = film.at + (dx * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? view.clientWidth : 1)) / unit;
+      film.set(target);
       wheelHold = true;
       clearTimeout(wheelT);
       wheelT = setTimeout(() => {
         wheelHold = false;
-        target = snap(pos);
+        target = snap(film.at);
         label();
       }, 160);
       label();
@@ -1141,7 +1261,10 @@
   // come down around it; with the third, most of their lines are cut and they sink, while the winners grow brighter. Then
   // the winners are pulled up, the guarantee's coin appears on the screen, and the view goes back into it: the coin comes
   // to the middle of the page, where the next section plays on with it (see the guarantee coin). gl/device.js draws the
-  // laptop, the phone and the hooks. A scrolled-to state is eased in over 85 ms, so wheel steps don't jump.
+  // laptop, the phone and the hooks.
+  // The view goes with the scroll, a touch behind it, so wheel steps don't jump. The steps don't: the scroll only says
+  // which one is in front, and each slides in by itself, at its own pace (site.css), so its words never race past or stop
+  // halfway, and the browser can move them without this script. The device turns and the hooks come after them on springs.
   // A button glide lands on the first step (land); on its flat page the section is one still screen of that.
   // look: where the coin on the screen is, from the middle of the page (x, y), how big (s) and how clear (a).
   const how = {
@@ -1158,26 +1281,64 @@
     const list = $('h-steps');
     if (!sec || !stage || !canvas || !head || !list || !root.classList.contains('anim') || !gpu()) return;
     const steps = Array.from(list.children);
-    const parts = steps.map((li) => [li.querySelector('.l1'), li.querySelector('.l2'), li.querySelector('.step-b')]);
-    const cutWords = list.querySelector('.cut');
     const nums = Array.from($('h-nums').children);
-    const bar = stage.querySelector('.h-bar');
-    const fill = $('h-fill');
     how.on = true;
     how.sec = sec;
     pins.push(how);
     const probe = smallScreen(stage);
+    // Each line of the titles gets a streak of itself, which shows while it slides (.run in site.css).
+    const streaks = Array.from(list.querySelectorAll('.l1, .l2'), (line) => {
+      const run = document.createElement('canvas');
+      run.className = 'run';
+      const is = document.createElement('span');
+      is.className = 'is';
+      is.append(...line.childNodes);
+      line.append(is, run);
+      return run;
+    });
+    // The streak: the line's own words, blurred along their way, as far as the canvas reaches past them on both sides.
+    function paint(run) {
+      const line = run.parentNode;
+      const style = getComputedStyle(line);
+      const k = Math.min(1.5, window.devicePixelRatio || 1); // finer than this is not seen
+      const spare = document.createElement('canvas');
+      spare.width = run.width = Math.ceil(run.offsetWidth * k);
+      spare.height = run.height = Math.ceil(run.offsetHeight * k);
+      if (!run.width || !run.height) return;
+      let c = run.getContext('2d');
+      let d = spare.getContext('2d');
+      c.scale(k, k);
+      c.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+      if ('letterSpacing' in c) c.letterSpacing = style.letterSpacing;
+      c.fillStyle = style.color;
+      const { fontBoundingBoxAscent: rise, fontBoundingBoxDescent: fall } = c.measureText(line.textContent);
+      c.fillText(line.textContent, 0, (line.offsetHeight + rise - fall) / 2 - run.offsetTop);
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      // Averaged with itself, moved by 1, 2, 4… 32 steps: 64 pictures of it side by side.
+      for (let i = 0; i < 6; i++) {
+        d.globalAlpha = 0.5;
+        d.globalCompositeOperation = 'copy';
+        d.drawImage(c.canvas, 0, 0);
+        d.globalCompositeOperation = 'lighter';
+        d.drawImage(c.canvas, (-2 * run.offsetLeft * k * 2 ** i) / 64, 0);
+        [c, d] = [d, c];
+      }
+      c.globalAlpha = 1; // and laid over itself: bright things stay bright in a real one
+      c.globalCompositeOperation = 'source-over';
+      c.drawImage(c.canvas, 0, 0);
+      spare.width = spare.height = 0;
+    }
 
     // The timeline, in screens of scroll while pinned.
     const RUN = HOW_RUN;
     const OUT = [0, 0.8]; // the view pulls back out of the screen
     const IN = [3.2, RUN]; // and goes back into it
-    const HEAD = [0.46, 0.7]; // the heading goes out as the first step comes in
-    const SLIDES = [[0.45, 1.05], [1.3, 1.9], [2.15, 2.75], [2.95, 3.45]]; // each step slides on by one place
+    const HEAD = [0.42, 0.62]; // the heading goes out as the first step comes in
+    const NEXT = [0.6, 1.46, 2.32, 3.12]; // from here on the next step is in front (after the last, none)
     const REEL = [2.98, 3.4]; // the last hooks are pulled up
     const COIN = [3.27, 3.5]; // the coin appears on the screen
-    const holdMid = (i) => (SLIDES[i][1] + SLIDES[i + 1][0]) / 2; // the middle of step i's still stretch
-    how.land = holdMid(0) / RUN;
+    const middle = (i) => (NEXT[i] + NEXT[i + 1]) / 2; // the middle of step i's stretch
+    how.land = middle(0) / RUN;
 
     // The device's screen at rest: its width and centre (sw, cx, cy), the zoom at which it covers the whole stage, its
     // round corners too (z1), and the stage's size (W, L; H is the small viewport's height).
@@ -1196,8 +1357,6 @@
         root.classList.toggle('h-pin', pin);
         if (!pin) {
           head.style.cssText = '';
-          steps.forEach((li) => { li.style.opacity = li.style.pointerEvents = ''; });
-          parts.flat().forEach((n) => { n.style.transform = ''; });
           M = null;
         }
       }
@@ -1212,10 +1371,11 @@
       const sy = phone ? cy - 0.37 * sh : cy - 0.5 * sh + 0.017 * H;
       const wide = phone ? W - 2 * pad : Math.min(0.5 * W, (cy + 0.5 * sh - sy - 8) / 0.54);
       const ns = phone ? Math.min(0.3 * H, 0.92 * sw) : 1.02 * H; // the numbers' font size (they stand 0.715 of it high)
-      M = { W, H, L, phone, sw, cx: W / 2, cy, wide, z1: (phone ? 1.08 : 1.05) * Math.max(W / sw, (2 * L - H) / sh), gap: Math.max(0.92 * W, 0.62 * W + 0.5 * wide) };
+      M = { W, H, L, phone, sw, cx: W / 2, cy, z1: (phone ? 1.08 : 1.05) * Math.max(W / sw, (2 * L - H) / sh) };
       M.lz = Math.log(M.z1);
       const set = (k, v) => stage.style.setProperty(k, Math.round(v) + 'px');
       set('--sm', wide);
+      set('--gap', Math.max(0.92 * W, 0.62 * W + 0.5 * wide)); // from one step to the next
       const foot = cy + 0.435 * sh; // and there, the line that the icon and the number stand on
       set('--sy', sy);
       set('--ns', ns);
@@ -1233,15 +1393,25 @@
       if (flat || !how.pinned) return how.land;
       return clamp((window.scrollY - how.top) / how.total);
     };
-    // Which step is in front: -1 (the first still off to the right) to 3 (the last gone off to the left).
-    function focusAt(u) {
-      let f = -1;
-      SLIDES.forEach((sl, k) => {
-        if (u >= sl[1]) f = k;
-        else if (u > sl[0]) f = k - 1 + ease((u - sl[0]) / (sl[1] - sl[0]));
-      });
-      return f;
+    // Which step is in front: -1 (the first still off to the right) to 3 (the last gone off to the left). A step only goes
+    // back a little further up than it came, so it doesn't flicker when the page stops right there.
+    let front = -1;
+    function bring(u, still) {
+      let k = front;
+      while (k < 3 && u > NEXT[k + 1] + 0.015) k++;
+      while (k > -1 && u < NEXT[k] - 0.015) k--;
+      if (k === front) return;
+      const [low, high] = [Math.min(k, front), Math.max(k, front)];
+      front = k;
+      [steps, nums].forEach((row) => row.forEach((el, i) => {
+        if (still || (i > low && i < high)) el.classList.add('still'); // at once, not sliding; so does one that is jumped over
+        el.dataset.at = i < k ? 'past' : i > k ? 'next' : 'here';
+      }));
+      if (!still && high - low < 2) return;
+      void stage.offsetWidth;
+      [steps, nums].forEach((row) => row.forEach((el) => el.classList.remove('still')));
     }
+    [steps, nums].forEach((row) => row.forEach((el) => { el.dataset.at = 'next'; }));
     // How close the view is: z1 (inside the screen) to 1 (the laptop at rest). Out of the screen it starts at speed and
     // settles. Back in, it eases in and out with the coin; where the guarantee doesn't meet it there (it isn't pinned),
     // it gathers speed and ends inside the screen, on plain page, so that no pause shows.
@@ -1251,47 +1421,32 @@
       return Math.exp(M.lz * t * t * t);
     }
 
-    // The page's side of the scene, for a progress q (0 to 1): the heading, the numbers, the steps and the line.
+    // The heading, for a progress q (0 to 1): it sits on the screen it starts on, and goes with it.
     let drawn = -1;
+    let gone = false;
     function render(q) {
       if (!M || q === drawn) return;
       drawn = q;
       const u = q * RUN;
+      if (gone && u > HEAD[1]) return;
+      gone = u > HEAD[1];
       const z = zoomAt(u);
       const t = (z - 1) / (M.z1 - 1); // 1 inside the screen, 0 at rest
-      // the heading sits on the screen it starts on, and goes with it
-      const ho = 1 - smooth(HEAD[0], HEAD[1], u);
-      head.style.opacity = ho.toFixed(3);
-      head.style.transform = 'translate3d(0,' + ((M.cy - M.H / 2) * (1 - t)).toFixed(1) + 'px,0) scale(' + (z / M.z1).toFixed(4) + ')';
-      const f = focusAt(u);
-      steps.forEach((li, i) => {
-        const d = i - f;
-        const on = Math.abs(d) < 0.999;
-        li.style.opacity = on ? 1 : 0; // unseen, but still there for the Tab key and for screen readers
-        li.style.pointerEvents = on ? '' : 'none';
-        nums[i].style.opacity = (1 - smooth(0.3, 0.95, Math.abs(d))).toFixed(3);
-        nums[i].style.transform = 'translate3d(' + (d * 0.5 * M.gap).toFixed(1) + 'px,0,0)';
-        if (!on) return;
-        // the first line runs a little ahead of the second, as if nearer
-        const grow = i === 2 ? 0.72 + 0.28 * smooth(1.62, 2, f) : 1; // "scale winners" does
-        parts[i][0].style.transform = 'translate3d(' + (d * 1.16 * M.gap).toFixed(1) + 'px,0,0)';
-        parts[i][1].style.transform = 'translate3d(' + (d * M.gap).toFixed(1) + 'px,0,0)' + (grow < 1 ? ' scale(' + grow.toFixed(4) + ')' : '');
-        parts[i][2].style.transform = 'translate3d(' + (d * 1.06 * M.gap).toFixed(1) + 'px,0,0)';
-      });
-      if (cutWords) cutWords.style.setProperty('--cut', smooth(1.78, 2, f).toFixed(3));
-      bar.style.opacity = (0.99 * smooth(-1, -0.4, f) * (1 - smooth(2.3, 2.9, f))).toFixed(3);
-      fill.style.transform = 'scaleX(' + clamp((f + 1) / 3).toFixed(4) + ')';
+      head.style.opacity = (1 - smooth(HEAD[0], HEAD[1], u)).toFixed(3);
+      head.style.transform = 'translate3d(0,' + ((M.cy - M.H / 2) * (1 - t)).toFixed(2) + 'px,0) scale(' + (z / M.z1).toFixed(4) + ')';
     }
 
     // The device's side: where the view is, how far it is turned, and the hooks.
     let aimX = 0; // the laptop turns a little towards the mouse
     let aimY = 0;
+    const facing = follower(4.6); // the step that the device is turned for
+    const fishing = follower(3.4); // the hooks: 0 none, 1 all of them down, 2 only the winners left
     function show(sc, q, now) {
       const u = q * RUN;
       const z = zoomAt(u);
       const t = (z - 1) / (M.z1 - 1);
       const away = 1 - Math.log(z) / M.lz; // 0 inside the screen, 1 at rest
-      const f = Math.max(0, Math.min(2, focusAt(u)));
+      const lean = Math.max(-1, Math.min(1, (u - 1.86) / 1.26)); // it also turns a little all the way through, with the scroll
       const s = now / 1000;
       const calm = away * away;
       const cx = M.cx + Math.sin(s * 0.37) * 0.006 * M.W * calm;
@@ -1301,9 +1456,9 @@
         cx,
         cy,
         glass: smooth(0.05, 0.75, away),
-        yaw: ((M.phone ? 0.25 : 0.13) * (1 - f) + 0.02 * Math.sin(s * 0.29) + aimX) * calm,
+        yaw: ((M.phone ? 0.2 : 0.105) * (1 - facing.at) - (M.phone ? 0.06 : 0.03) * lean + 0.02 * Math.sin(s * 0.29) + aimX) * calm,
         pitch: (0.012 * Math.sin(s * 0.41) + aimY) * calm,
-        hook: f,
+        hook: fishing.at,
         up: clamp((u - REEL[0]) / (REEL[1] - REEL[0])),
         time: s,
       });
@@ -1320,46 +1475,67 @@
       coin.follow();
     }
 
-    let q = -1;
+    const view = follower(coarse ? 22 : 14); // how far the scene has played, 0 to 1: the scroll, a touch behind
+    let begun = false;
+    let shownAt = -1; // the state it was drawn in last
     const life = stageScene({
       el: sec,
       area: () => [stage.clientWidth, stage.clientHeight],
-      load: async () => {
+      load: async (turn) => {
         if (!M) measure();
         kind = M && M.phone ? 'phone' : 'laptop';
         const big = (window.innerWidth * Math.min(2, window.devicePixelRatio || 1)) > 1700;
         const [mod, caustic, image] = await Promise.all([
-          scene('device'), picture('img/caustic.webp'), kind === 'laptop' ? picture('img/laptop-' + (big ? 2400 : 1600) + '.webp') : null,
+          scene('device'), picture('img/caustic.webp'), kind === 'laptop' ? picture('img/laptop-' + (big ? 2400 : 1600) + '.webp') : null, document.fonts.ready,
         ]);
-        return mod.createDevice(canvas, { kind, image, caustic, lost: () => life.drop() });
+        await turn();
+        streaks.forEach(paint);
+        return mod.createDevice(canvas, { kind, image, caustic, lost: () => life.drop(), turn });
       },
       size(sc, dpr) {
         if (M) sc.size(M.W, M.L, dpr, M.sw);
       },
-      frame(sc, now, dt) {
+      frame(sc, now, dt, odd) {
         if (!M) return;
         const t = target();
-        if (q < 0 || gliding) q = t;
-        else q += (t - q) * (1 - Math.exp(-dt / 0.085));
-        if (Math.abs(t - q) < 0.00005) q = t;
-        render(q);
+        if (!begun || gliding) view.set(t);
+        else view.step(t, dt);
+        begun = true;
+        // At either end of the pin the page goes on without the scene: there it is exactly where the scroll is.
+        const room = 0.5 * Math.min(t, 1 - t);
+        view.at = Math.max(t - room, Math.min(t + room, view.at));
+        if (Math.abs(t - view.at) < 0.00005) view.at = t;
+        bring(t * RUN);
+        render(view.at);
+        const f = Math.max(0, Math.min(2, front));
+        facing.step(f, dt);
+        fishing.step(f, dt);
         const k = 1 - Math.exp(-dt / 0.35);
         aimX += ((mouse.x === null ? 0 : (mouse.x / M.W - 0.5) * 0.10) - aimX) * k;
         aimY += ((mouse.y === null ? 0 : (mouse.y / M.H - 0.5) * 0.05) - aimY) * k;
-        if (sc && M.phone === (kind === 'phone')) show(sc, q, now);
-        else if (coin.over) follow(q);
+        const state = view.at + facing.at + fishing.at + aimX + aimY;
+        const still = Math.abs(state - shownAt) < 0.0004; // it only floats: half the frames will do
+        if (still && !odd) return;
+        shownAt = state;
+        if (sc && M.phone === (kind === 'phone')) show(sc, view.at, now);
+        else if (coin.over) follow(view.at);
       },
       settle,
     });
     function settle() {
       if (!M) return;
-      q = target();
-      render(q);
-      if (coin.over) follow(q);
+      begun = true;
+      view.set(target());
+      bring(view.at * RUN, true);
+      facing.set(Math.max(0, Math.min(2, front)));
+      fishing.set(facing.at);
+      render(view.at);
+      if (coin.over) follow(view.at);
     }
     how.catchUp = () => { if (life.away()) settle(); };
     how.sync = () => {
       drawn = -1;
+      gone = false;
       settle();
       life.draw(performance.now());
       life.wake();
@@ -1371,7 +1547,7 @@
       if (!how.pinned || flat || gliding) return;
       const i = steps.findIndex((li) => li.contains(e.target));
       if (i < 0) return;
-      const y = how.top + (holdMid(i) / RUN) * how.total;
+      const y = how.top + (middle(i) / RUN) * how.total;
       if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);
       stage.scrollLeft = 0; // browsers without overflow: clip scroll the stage itself to the link
     });
@@ -1380,7 +1556,11 @@
     const relayout = () => {
       measure();
       drawn = -1;
-      if (M) render(q < 0 ? target() : q);
+      gone = false;
+      if (M) {
+        if (!begun) settle();
+        else render(view.at);
+      }
       const now = M ? [M.W, M.L, M.sw].join() : '';
       if (now !== size) life.resize();
       size = now;
@@ -1394,10 +1574,10 @@
 
   // With motion on, the guarantee section is pinned for about a screen (.g-pin in site.css). Over that scroll the coin
   // starts in the middle of the screen, a little bigger, and turns over once while it moves to its place on the left, then
-  // the promise slides up beside it, one part after another. The coin tilts towards the mouse (on touch screens it sways a
-  // little by itself). A coin that has just been scrolled to keeps moving for a moment (85 ms smoothing), so wheel
-  // steps don't make it jump. Where the screen is too short to hold the whole section (small phones), it isn't pinned:
-  // the coin stays in its place and turns over while the section scrolls in.
+  // the promise slides up beside it by itself, one part after another (.shown in site.css). The coin tilts towards the mouse
+  // (on touch screens it sways a little by itself). It goes with the scroll, a touch behind it and never faster than the
+  // eye can follow. Where the screen is too short to hold the whole section (small phones), it isn't pinned: the coin
+  // stays in its place and turns over while the section scrolls in.
   // When the steps before it are pinned too, the section lies over their end (over; --g-lead in site.css): it is already
   // there while the view goes back into the laptop, with the coin on the laptop's screen (how.look), and its own play
   // (top, total) starts where theirs ends.
@@ -1416,7 +1596,6 @@
     if (!sec || !stage || !holder || !flip || !canvas || !root.classList.contains('anim')) return;
     const box = sec.querySelector('.guarantee');
     const seal = sec.querySelector('.g-seal');
-    const parts = Array.from(sec.querySelectorAll('.g-in'));
     const button = sec.querySelector('.g-act .btn');
     coin.on = true;
     coin.sec = sec;
@@ -1426,6 +1605,7 @@
     const SPARE = 1.18; // the canvas is this much bigger than the coin (as in coin.js)
 
     let M = { H: window.innerHeight, dx: 0, dy: 0, ax: 0, ay: 0, big: 1, size: 216 };
+    let placed = ''; // the holder's last place
     const offsetIn = (el, anc) => {
       let x = 0;
       let y = 0;
@@ -1444,8 +1624,8 @@
         coin.pinned = pin;
         root.classList.toggle('g-pin', pin);
         if (!pin) {
-          parts.forEach((el) => { el.style.opacity = ''; el.style.transform = ''; });
           holder.style.cssText = '';
+          placed = '';
         }
       }
       const meets = pin && how.pinned;
@@ -1482,6 +1662,7 @@
     const sine = (t) => 0.5 - 0.5 * Math.cos(Math.PI * t);
 
     let spin = 0;
+    let shown = false;
     function place(q) {
       if (!coin.pinned) {
         spin = 2 * Math.PI * sine(q);
@@ -1489,28 +1670,30 @@
       }
       const k = 1 - ease(clamp((q - 0.04) / 0.58)); // 1 = big in the middle, 0 = in its place
       const on = coin.over ? how.look : { x: 0, y: 0, s: 1, a: 1 }; // on the laptop's screen first
-      holder.style.transform = 'translate3d(' + (M.dx * k + on.x).toFixed(1) + 'px,' + (M.dy * k + on.y).toFixed(1) + 'px,0) scale(' + ((1 + (M.big - 1) * k) * on.s).toFixed(4) + ')';
-      holder.style.opacity = on.a >= 1 ? '' : on.a.toFixed(3);
-      holder.style.visibility = on.a > 0 ? '' : 'hidden';
-      stage.classList.toggle('shown', q > 0.5); // its words can be clicked and marked
-      parts.forEach((el, i) => {
-        const t = ease(clamp((q - 0.36 - 0.07 * i) / 0.3));
-        el.style.opacity = t.toFixed(3);
-        el.style.transform = t >= 1 ? '' : 'translate3d(0,' + (90 * (1 - t)).toFixed(1) + 'px,0)';
-      });
+      const at = 'translate3d(' + (M.dx * k + on.x).toFixed(2) + 'px,' + (M.dy * k + on.y).toFixed(2) + 'px,0) scale(' + ((1 + (M.big - 1) * k) * on.s).toFixed(4) + ')';
+      if (at + on.a !== placed) {
+        placed = at + on.a;
+        holder.style.transform = at;
+        holder.style.opacity = on.a >= 1 ? '' : on.a.toFixed(3);
+        holder.style.visibility = on.a > 0 ? '' : 'hidden';
+      }
+      if (shown ? q < 0.34 : q > 0.4) {
+        shown = !shown;
+        stage.classList.toggle('shown', shown);
+      }
       spin = 2 * Math.PI * sine(clamp((q - 0.04) / 0.62));
     }
 
-    let tx = 0; // the coin's tilt, eased after its aim by a spring
-    let ty = 0;
-    let vx = 0;
-    let vy = 0;
-    let q = -1;
+    const tiltX = follower(8); // the coin's tilt
+    const tiltY = follower(8);
+    let drawn = [0, 0, 0]; // how it was turned when it was drawn last
+    const play = follower(coarse ? 16 : 11, 1.2); // how far it has played, 0 to 1
+    let begun = false;
     const life = stageScene({
       el: sec,
       area: () => [holder.offsetWidth * SPARE * M.big, holder.offsetWidth * SPARE * M.big],
       sharp: (dpr) => Math.min(2 * dpr, 3), // finer than the screen: its small letters and beads stay smooth as it turns
-      load: async () => {
+      load: async (turn) => {
         const px = holder.offsetWidth * M.big * Math.min(2, window.devicePixelRatio || 1);
         const [mod, map, caustic] = await Promise.all([
           scene('coin'), picture('img/coin-' + (px > 640 ? 1024 : px > 400 ? 768 : 512) + '.webp'), picture('img/caustic.webp'),
@@ -1518,6 +1701,7 @@
         return mod.createCoin(canvas, {
           map,
           caustic,
+          turn,
           lost() {
             life.drop();
             holder.classList.remove('g-3d');
@@ -1527,11 +1711,12 @@
       size(sc, dpr) {
         sc.size(Math.min(1500, Math.round(holder.offsetWidth * SPARE * (coin.pinned ? M.big : 1) * dpr)));
       },
-      frame(sc, now, dt) {
+      frame(sc, now, dt, odd) {
         const t = target();
-        if (q < 0 || gliding) q = t;
-        else q += (t - q) * (1 - Math.exp(-dt / 0.085));
-        if (Math.abs(t - q) < 0.0004) q = t;
+        if (!begun || gliding) play.set(t);
+        else play.step(t, dt);
+        begun = true;
+        const q = play.at;
         place(q);
 
         let ax = 0.09 * Math.sin(now / 2300 + 1); // no mouse: a slow sway
@@ -1546,27 +1731,28 @@
           ay = 0.5 * Math.tanh((1.6 * (mouse.x - (M.ax + M.dx * k))) / reach);
           ax = 0.36 * Math.tanh((1.6 * (mouse.y - (stageTop + M.ay + M.dy * k))) / reach);
         }
-        const w = 8; // spring stiffness (critically damped)
-        vx += (w * w * (ax - tx) - 2 * w * vx) * dt;
-        vy += (w * w * (ay - ty) - 2 * w * vy) * dt;
-        tx += vx * dt;
-        ty += vy * dt;
+        tiltX.step(ax, dt);
+        tiltY.step(ay, dt);
 
         if (sc) {
           if (coin.over && how.look.a <= 0) return; // not on the laptop's screen yet
-          sc.draw(spin, tx, ty, now / 1000);
+          const turned = [spin, tiltX.at, tiltY.at];
+          if (!odd && turned.every((v, i) => Math.abs(v - drawn[i]) < 0.002)) return; // it only sways: half the frames will do
+          drawn = turned;
+          sc.draw(spin, tiltX.at, tiltY.at, now / 1000);
           if (!holder.classList.contains('g-3d')) holder.classList.add('g-3d');
-        } else flip.style.transform = 'rotateX(' + (-tx).toFixed(4) + 'rad) rotateY(' + (spin + ty).toFixed(4) + 'rad)';
+        } else flip.style.transform = 'rotateX(' + (-tiltX.at).toFixed(4) + 'rad) rotateY(' + (spin + tiltY.at).toFixed(4) + 'rad)';
       },
       settle,
     });
     function settle() {
       if (coin.over) how.catchUp(); // a jump may have passed the laptop by, whose screen the coin stands on
-      q = target();
-      place(q);
+      begun = true;
+      play.set(target());
+      place(play.at);
     }
     // The laptop's screen, with the coin on it, has moved.
-    coin.follow = () => { if (q >= 0 && !flat) place(q); };
+    coin.follow = () => { if (begun && !flat) place(play.at); };
     // After the page switches to or from a glide's flat version: the state for the new spot, at once.
     coin.sync = () => {
       settle();
@@ -1580,7 +1766,7 @@
       const now = holder.offsetWidth * M.big;
       if (now !== size) life.resize();
       size = now;
-      place(q < 0 ? target() : q);
+      place(begun ? play.at : target());
     };
     onLayout(relayout);
     relayout();
@@ -1595,24 +1781,91 @@
 
   /* ------------------------------------------------------------------ FAQ */
 
+  // One answer is open at a time. While they move, the page is already as tall as it gets with both the old and the new
+  // answer open, and everything below them slides from where it was to where it goes. So nothing is laid out along the
+  // way: only finished layers move, which stays smooth on a busy phone too.
   function initFaq() {
-    const qs = Array.from(document.querySelectorAll('.faq-q'));
-    const set = (btn, open) => {
-      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      const a = $(btn.getAttribute('aria-controls'));
-      if (!a) return;
-      a.classList.toggle('open', open);
-      if (open) a.removeAttribute('aria-hidden');
-      else a.setAttribute('aria-hidden', 'true');
+    const rows = Array.from(document.querySelectorAll('.faq-q'), (btn) => {
+      const answer = $(btn.getAttribute('aria-controls'));
+      const box = answer.firstElementChild;
+      return { btn, answer, box, text: box.firstElementChild, item: btn.closest('.faq-item'), open: btn.getAttribute('aria-expanded') === 'true', from: 0, to: 0 };
+    });
+    if (!rows.length) return;
+    const list = rows[0].item.parentNode;
+    let moves = []; // the animations that are running
+
+    // the page's shape once everything has come to rest
+    const settle = () => {
+      rows.forEach((r) => {
+        r.from = r.to = r.open ? 1 : 0;
+        r.answer.classList.toggle('open', r.open);
+      });
+      moves.forEach((m) => m.cancel());
+      moves = [];
+      list.classList.remove('moving');
+      requestAnimationFrame(() => requestAnimationFrame(() => { if (!moves.length) root.style.overflowAnchor = ''; }));
     };
-    qs.forEach((btn) => {
-      set(btn, btn.getAttribute('aria-expanded') === 'true');
-      btn.addEventListener('click', () => {
-        const wasOpen = btn.getAttribute('aria-expanded') === 'true';
-        qs.forEach((b) => set(b, false));
-        if (!wasOpen) set(btn, true);
+
+    const move = () => {
+      const timing = moves.length ? moves[0].effect.getComputedTiming().progress : 1;
+      const done = timing === null ? 1 : timing;
+      const stop = moves;
+      rows.forEach((r) => {
+        r.from += (r.to - r.from) * done; // how much of the answer shows right now, 0 to 1
+        r.to = r.open ? 1 : 0;
+        r.answer.classList.toggle('open', r.from > 0 || r.to > 0);
+      });
+      moves = [];
+      const slide = (el, a, b, more) => {
+        const frames = [a, b].map((y, i) => ({ transform: 'translate3d(0,' + (-y).toFixed(2) + 'px,0)', ...(more && more.show ? { opacity: more.show[i] } : null) }));
+        moves.push(el.animate(frames, { duration: 480, easing: 'cubic-bezier(0.65, 0, 0.35, 1)', fill: 'both', ...(more && more.of) }));
+      };
+      const heights = rows.map((r) => (r.from > 0 || r.to > 0 ? r.answer.getBoundingClientRect().height : 0));
+      let was = 0; // how far up from its place in this taller page everything further down starts, and where it ends
+      let goes = 0;
+      rows.forEach((r, i) => {
+        if (was || goes) slide(r.item, was, goes);
+        const [a, b] = [heights[i] * (1 - r.from), heights[i] * (1 - r.to)];
+        if (a || b) { // the answer itself stands still: its box slides over it like a shutter
+          slide(r.box, a, b);
+          slide(r.text, -a, -b, { show: [r.from, r.to] });
+        }
+        was += a;
+        goes += b;
+      });
+      [document.querySelector('.contact'), document.querySelector('.site-footer')].forEach((el) => {
+        if (el && docTop(el) - Math.max(was, goes) < window.scrollY + window.innerHeight) slide(el, was, goes);
+      });
+      const deep = document.querySelector('.deep');
+      if (deep) slide(deep, was, goes, { of: { pseudoElement: '::after' } });
+      stop.forEach((m) => m.cancel());
+      if (!moves.length) return settle();
+      list.classList.add('moving');
+      root.style.overflowAnchor = 'none';
+      const mine = moves;
+      moves[0].finished.then(() => { if (moves === mine) settle(); }, () => {});
+    };
+
+    rows.forEach((r) => {
+      r.from = r.to = r.open ? 1 : 0;
+      const label = () => {
+        r.btn.setAttribute('aria-expanded', r.open ? 'true' : 'false');
+        if (r.open) r.answer.removeAttribute('aria-hidden');
+        else r.answer.setAttribute('aria-hidden', 'true');
+      };
+      r.label = label;
+      label();
+      r.btn.addEventListener('click', () => {
+        const open = !r.open;
+        rows.forEach((o) => {
+          o.open = o === r && open;
+          o.label();
+        });
+        if (reduce || !r.box.animate) settle();
+        else move();
       });
     });
+    settle();
   }
 
   /* ------------------------------------------------------------------ contact form */
@@ -1645,7 +1898,12 @@
     };
 
     Object.values(fields).forEach((f) => {
-      if (f) f.addEventListener('input', () => f.removeAttribute('aria-invalid'));
+      if (!f) return;
+      f.addEventListener('input', () => {
+        if (!f.hasAttribute('aria-invalid')) return;
+        f.removeAttribute('aria-invalid');
+        if (!form.querySelector('[aria-invalid]')) say('', false); // all put right
+      });
     });
 
     const mailtoFor = (d) => {
@@ -1830,9 +2088,7 @@
     if (!el) return;
     landAt(() => {
       const scene = pins.find((s) => s.pinned && s.sec === el);
-      const header = document.querySelector('.site-header');
-      const offset = id !== 'book' && header ? header.offsetHeight : 0;
-      return scene ? scene.top + scene.land * scene.total : el.getBoundingClientRect().top + window.scrollY - offset;
+      return scene ? scene.top + scene.land * scene.total : el.getBoundingClientRect().top + window.scrollY - landing(el);
     });
   }
 

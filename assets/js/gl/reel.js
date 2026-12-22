@@ -25,6 +25,7 @@ const VS = `
 const FS = (n) => `
   in vec2 vF; in vec3 vN, vP; out vec4 o;
   uniform float uPos, uSet, uT, uFar, uFog0, uFog1;
+  uniform float uRun;               // how far the film ran while this picture was taken (0: it stands still)
   uniform vec3 uEye;
   uniform vec2 uAd[${n}];           // each ad: where it starts along the film, and how wide it is
   uniform sampler2D uTex[${n}];
@@ -45,32 +46,51 @@ const FS = (n) => `
     return vec3(0.0);
   }
   void main() {
-    float s = vF.x + uPos, y = vF.y;                                              // the place on the film
+    float s0 = vF.x + uPos, y = vF.y;                                             // the place on the film
     vec2 ds = vec2(dFdx(vF.x), dFdy(vF.x)), dv = vec2(dFdx(y), dFdy(y));
     float px = max(length(vec2(ds.x, dv.x)), length(vec2(ds.y, dv.y))) * 0.75;    // the size of a pixel there
     float soft = px + uFar * 0.012;
+    float ev = clamp((abs(y) - 0.6485) / 0.0805, 0.0, 1.0), on = step(0.652, abs(y)), row = y > 0.0 ? 0.5 + 0.5 * ev : 0.5 - 0.5 * ev;
 
-    // the perforations; their punched edges catch the light from above
-    vec2 hp = vec2((fract(s / PITCH) - 0.5) * PITCH, abs(y) - 0.5875);
-    float ph = box(hp, vec2(0.0412, 0.0582), 0.020);
-    float hole = smoothstep(-soft, soft, ph);
-    float lip = smoothstep(0.009 + px, 0.0, abs(ph - 0.003)) * hole * (0.35 + 0.65 * smoothstep(0.02, -0.055, hp.y * sign(y)));
-
-    // the ads
-    float ls = mod(s, uSet), inAd = 0.0;
+    // The film at one moment or, while it runs, at five moments one after the other, each smeared as far as the next
+    // (and a quarter of that across, which keeps it cheap).
+    int shots = uRun == 0.0 ? 1 : 5;
+    float smear = abs(uRun) / 5.0, along = (ds.x < 0.0 ? -1.0 : 1.0) * max(abs(ds.x), smear);
+    float across = (dv.y < 0.0 ? -1.0 : 1.0) * max(abs(dv.y), smear * 0.25);
+    vec2 ex = vec2(along / uSet, dv.x * 6.2), ey = vec2(ds.y / uSet, across * 6.2);
+    float hole = 0.0, lip = 0.0, inAd = 0.0, print = 0.0;
     vec3 pic = vec3(0.0);
-    for (int i = 0; i < ${n}; i++) {
-      float x = ls - uAd[i].x, w = uAd[i].y;
-      if (x > -0.01 && x < w + 0.01) {
-        inAd = 1.0 - smoothstep(-soft, soft, box(vec2(x - w * 0.5, y), vec2(w * 0.5, 0.5), 0.014));
-        pic = ad(i, vec2(x / w, y + 0.5), vec2(ds.x / w, dv.x), vec2(ds.y / w, dv.y));
+    for (int k = 0; k < shots; k++) {
+      float s = s0 + (float(k) + 0.5 - 0.5 * float(shots)) * uRun / 5.0;
+
+      // the perforations; their punched edges catch the light from above
+      vec2 hp = vec2((fract(s / PITCH) - 0.5) * PITCH, abs(y) - 0.5875);
+      float ph = box(hp, vec2(0.0412, 0.0582), 0.020), h = smoothstep(-soft, soft, ph);
+      hole += h;
+      lip += smoothstep(0.009 + px, 0.0, abs(ph - 0.003)) * h * (0.35 + 0.65 * smoothstep(0.02, -0.055, hp.y * sign(y)));
+
+      // the ads
+      float ls = mod(s, uSet);
+      for (int i = 0; i < ${n}; i++) {
+        float x = ls - uAd[i].x, w = uAd[i].y;
+        if (x > -0.01 && x < w + 0.01) {
+          float a = 1.0 - smoothstep(-soft, soft, box(vec2(x - w * 0.5, y), vec2(w * 0.5, 0.5), 0.014));
+          inAd += a;
+          pic += a * ad(i, vec2(x / w, y + 0.5), vec2(along / w, dv.x), vec2(ds.y / w, across));
+        }
       }
+
+      print += textureGrad(uEdge, vec2(s / uSet, row), ex, ey).r * on;             // the edge print, exposed in amber
     }
+    float halo = textureGrad(uEdge, vec2(s0 / uSet, row), ex * 12.0, ey * 12.0).r * on; // and its glow in the emulsion
+    pic /= max(inAd, 1e-3);
+    float shot = 1.0 / float(shots);
+    hole *= shot; lip *= shot; inAd *= shot; print *= shot;
     pic = pow(pic, vec3(2.2));
 
     // the film's gloss, a little wavy
     vec3 n = normalize(vN) * (uFar > 0.5 ? -1.0 : 1.0), v = normalize(uEye - vP);
-    vec2 wob = texture(uNoise, vec2(s * 0.11, y * 0.16)).rg - 0.5;
+    vec2 wob = texture(uNoise, vec2(s0 * 0.11, y * 0.16)).rg - 0.5;
     n = normalize(n + vec3(wob.x * 0.10, wob.y * 0.16, 0.0));
     vec3 gloss = around(reflect(-v, n)) * (0.045 + 0.955 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0)) * 3.4;
 
@@ -78,11 +98,6 @@ const FS = (n) => `
     float ca = texture(uNoise, vec2(vP.x * 0.10 + uT * 0.012, vP.y * 0.10 - uT * 0.008)).b
       * texture(uNoise, vec2(vP.x * 0.17 - uT * 0.010, vP.y * 0.17 + uT * 0.011)).a;
     ca = smoothstep(0.10, 0.55, ca);
-
-    // the edge print, exposed in amber, with its glow in the emulsion
-    float ev = clamp((abs(y) - 0.6485) / 0.0805, 0.0, 1.0), on = step(0.652, abs(y));
-    vec2 euv = vec2(s / uSet, y > 0.0 ? 0.5 + 0.5 * ev : 0.5 - 0.5 * ev);
-    float print = texture(uEdge, euv).r * on, halo = texture(uEdge, euv, 3.6).r * on;
 
     vec3 col = vec3(0.004, 0.012, 0.019) * (0.6 + 1.2 * ca) + gloss;              // the clear, dark film
     col += (vec3(1.0, 0.47, 0.10) * print + vec3(1.0, 0.30, 0.05) * halo * 0.22) * 0.95 * (0.7 + 0.5 * ca);
@@ -143,8 +158,10 @@ function edgePrint(frames, set, font, W) {
   return c;
 }
 
-// ads: [{ img, ratio }] (at most 12), font: a loaded font family for the edge print.
-export async function createReel(canvas, { ads, font, lost }) {
+// ads: [{ img, ratio }] (at most 12), font: a loaded font family for the edge print; turn: awaited before each piece of
+// work that could hold up a frame (site.js).
+export async function createReel(canvas, { ads, font, lost, turn }) {
+  await turn();
   const gl = open(canvas);
   if (!gl) throw new Error('no WebGL 2');
   let gone = false;
@@ -161,6 +178,7 @@ export async function createReel(canvas, { ads, font, lost }) {
   const set = at - FILM.gap / 2; // one round of the ads
 
   const prog = program(gl, VS, FS(ads.length), ['aPos']);
+  await turn();
   const nx = 300;
   const ny = 10;
   const pos = [];
@@ -174,12 +192,14 @@ export async function createReel(canvas, { ads, font, lost }) {
     }
   }
   const band = mesh(gl, [[0, 2, new Float32Array(pos)]], ix);
+  await turn();
   const uNoise = texture(gl, noise(128, 7), { repeat: 2, aniso: 1 });
+  await turn();
   const uEdge = texture(gl, edgePrint(frames, set, font, Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE))), { repeat: 1 });
   const uTex = [];
-  for (const a of ads) { // one at a time, so no frame waits for all of them
+  for (const a of ads) {
+    await turn();
     uTex.push(texture(gl, a.img));
-    await new Promise((r) => setTimeout(r, 0));
   }
   await ready(gl, [prog]);
   gl.enable(gl.CULL_FACE);
@@ -213,6 +233,12 @@ export async function createReel(canvas, { ads, font, lost }) {
       u.uFog0 = V.d + V.R * 0.42;
       u.uFog1 = V.d + V.R * 1.5;
     },
+    // one frame, unseen, so that everything it takes is there before the film comes up
+    warm() {
+      this.draw(0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.flush();
+    },
     // out of sight: let go of the canvas's memory (size() brings it back)
     rest() { canvas.width = canvas.height = 1; },
     // How far along the film from the front the point under x is, in ad heights (null: beside the film).
@@ -231,11 +257,13 @@ export async function createReel(canvas, { ads, font, lost }) {
       }
       return best && best.d < 0.05 * V.w ? best.s : null;
     },
-    // pos: the place on the film that faces us, in ad heights; time in seconds
-    draw(pos, time) {
+    // pos: the place on the film that faces us, in ad heights; time in seconds; run: how far the film ran while this
+    // picture was taken (its blur)
+    draw(pos, time, run = 0) {
       if (gone || !V) return;
       gl.clear(gl.COLOR_BUFFER_BIT);
       u.uPos = ((pos % set) + set) % set;
+      u.uRun = Math.abs(run) < 0.004 ? 0 : Math.max(-0.12, Math.min(0.12, run));
       u.uT = time % 4000;
       use(gl, prog, u);
       gl.bindVertexArray(band.vao);

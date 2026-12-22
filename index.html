@@ -184,7 +184,6 @@
             </div>
           </li>
         </ol>
-        <div class="h-bar" aria-hidden="true"><i id="h-fill"></i></div>
       </div>
     </section>
 
@@ -242,27 +241,21 @@
 
   <!-- 6. Contact: the page rises into the sky of the second photo. -->
   <section class="contact" id="book" tabindex="-1" aria-labelledby="contact-title">
-    <div class="contact-space" aria-hidden="true"></div>
-    <div class="contact-wrap">
-      <div class="wrap contact-row">
-        <div class="contact-spacer" aria-hidden="true"></div>
-        <div class="contact-card" id="contact-card">
-          <h2 id="contact-title">Contact us</h2>
-          <p class="intro">You’ll speak directly with the founder. We reply the same day.</p>
-          <form id="contact-form" novalidate>
-            <label class="field"><span class="sr-only">Name</span><input type="text" name="name" placeholder="Name" autocomplete="name" required maxlength="100"></label>
-            <label class="field"><span class="sr-only">Company URL</span><input type="text" name="company" placeholder="Company URL" autocomplete="url" inputmode="url" maxlength="300"></label>
-            <label class="field"><span class="sr-only">Email</span><input type="email" name="email" placeholder="Email" autocomplete="email" required maxlength="200"></label>
-            <label class="field"><span class="sr-only">Notes</span><textarea name="notes" rows="5" placeholder="Notes" maxlength="3000"></textarea></label>
-            <div class="hp" aria-hidden="true"><label>Leave this empty<input type="text" name="website_hp" tabindex="-1" autocomplete="off"></label></div>
-            <button class="btn btn-block" type="submit">Book my call</button>
-            <p class="form-status" id="form-status" role="status" aria-live="polite"></p>
-            <p class="consent">By sending this, you agree to our <a href="privacy.html">privacy policy</a>.</p>
-          </form>
-        </div>
-      </div>
+    <h2 class="contact-title reveal" id="contact-title"><span class="ln"><span>Contact us</span></span></h2>
+    <div class="contact-in" id="contact-in">
+      <p class="intro">You’ll speak directly with the founder. We reply the same day.</p>
+      <form id="contact-form" novalidate>
+        <label class="field"><input type="text" name="name" placeholder=" " autocomplete="name" required maxlength="100"><span>Name</span></label>
+        <label class="field"><input type="text" name="company" placeholder=" " autocomplete="url" inputmode="url" maxlength="300"><span>Company URL</span></label>
+        <label class="field"><input type="email" name="email" placeholder=" " autocomplete="email" required maxlength="200"><span>Email</span></label>
+        <label class="field"><textarea name="notes" rows="3" placeholder=" " maxlength="3000"></textarea><span>Notes</span></label>
+        <div class="hp" aria-hidden="true"><label>Leave this empty<input type="text" name="website_hp" tabindex="-1" autocomplete="off"></label></div>
+        <button class="btn btn-block" type="submit">Book my call</button>
+        <p class="form-status" id="form-status" role="status" aria-live="polite"></p>
+        <p class="consent">By sending this, you agree to our <a href="privacy.html">privacy policy</a>.</p>
+      </form>
     </div>
-    <div class="contact-photo" id="contact-photo" aria-hidden="true">
+    <div class="contact-photo" aria-hidden="true">
       <div class="contact-img">
         <picture>
           <source type="image/webp" srcset="assets/img/iceberg-contact-1280.webp 1280w, assets/img/iceberg-contact-1920.webp 1920w, assets/img/iceberg-contact-2560.webp 2560w" sizes="(max-width: 760px) 167vw, 100vw">
@@ -271,6 +264,10 @@
       </div>
       <div class="contact-cap"></div>
       <div class="contact-sink"></div>
+    </div>
+    <!-- the iceberg once more, cut out, in front of "Contact us" (wide screens) -->
+    <div class="contact-front" aria-hidden="true">
+      <img src="assets/img/iceberg-contact-tip-1920.webp" srcset="assets/img/iceberg-contact-tip-1280.webp 440w, assets/img/iceberg-contact-tip-1920.webp 660w, assets/img/iceberg-contact-tip-2560.webp 880w" sizes="34.4vw" alt="" width="880" height="500" loading="lazy" decoding="async">
     </div>
   </section>
 </main>

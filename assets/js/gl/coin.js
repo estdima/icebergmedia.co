@@ -144,8 +144,10 @@ function shape() {
   return { pos: new Float32Array(pos), nor: new Float32Array(nor), part: new Float32Array(part), ix };
 }
 
-// map: the coin's relief; caustic: the water's light; lost: called if the graphics memory is taken back.
-export async function createCoin(canvas, { map, caustic, lost }) {
+// map: the coin's relief; caustic: the water's light; lost: called if the graphics memory is taken back; turn: awaited
+// before each piece of work that could hold up a frame (site.js).
+export async function createCoin(canvas, { map, caustic, lost, turn }) {
+  await turn();
   const gl = open(canvas);
   if (!gl) throw new Error('no WebGL 2');
   let gone = false;
@@ -154,9 +156,12 @@ export async function createCoin(canvas, { map, caustic, lost }) {
     if (lost) lost();
   });
   const prog = program(gl, VS, FS, ['aPos', 'aNormal', 'aPart']);
+  await turn();
   const s = shape();
   const body = mesh(gl, [[0, 3, s.pos], [1, 3, s.nor], [2, 1, s.part]], s.ix);
+  await turn();
   const uMap = texture(gl, map);
+  await turn();
   const uCau = texture(gl, caustic, { repeat: 2, aniso: 1 });
   await ready(gl, [prog]);
   const uEye = [0, 0, SPARE / Math.tan(FOV / 2)];
@@ -172,12 +177,18 @@ export async function createCoin(canvas, { map, caustic, lost }) {
       canvas.width = canvas.height = px;
       gl.viewport(0, 0, px, px);
     },
+    // one frame, unseen, so that everything it takes is there before the coin comes up
+    warm() {
+      this.draw(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.flush();
+    },
     // out of sight: let go of the canvas's memory (size() brings it back)
     rest() { canvas.width = canvas.height = 1; },
-    // turn: radians about the coin's upright axis (0 = front, PI = back); tx, ty: its tilt; time in seconds
-    draw(turn, tx, ty, time) {
+    // spin: radians about the coin's upright axis (0 = front, PI = back); tx, ty: its tilt; time in seconds
+    draw(spin, tx, ty, time) {
       if (gone) return;
-      place(uM, 0, [0, 0, 0], tx, ty + turn, 0);
+      place(uM, 0, [0, 0, 0], tx, ty + spin, 0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       use(gl, prog, { uVP, uM, uEye, uMap, uCau, uT: time % 4000 });
       gl.bindVertexArray(body.vao);
