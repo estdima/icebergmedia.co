@@ -52,20 +52,20 @@ const LAP_FS = `
 
 const TEL_FS = `
   in vec3 vL, vN, vP; out vec4 o;
-  uniform float uPart, uGlass, uFade; uniform vec3 uEye; // uPart: 0 the metal, 1 the front
+  uniform float uPart, uGlass, uFade, uIsle; uniform vec3 uEye; // uPart: 0 the metal, 1 the front
   const vec2 SOFT = vec2(-0.30, 0.52); ${WATERLIGHT} ${SILVER} ${BOX} ${GLASS}
   void main() {
     vec3 v = normalize(uEye - vP), n = normalize(vN), r = reflect(-v, n);
     float light = waterlight(vP.xy * 1.6, 0.0);
     if (uPart < 0.5) {
-      vec3 c = mirror(r, 0.10) * (0.74 + 0.46 * light) + frosted(n) * 0.16;
+      vec3 c = mirror(r, 0.10 + min(0.7 * length(fwidth(n)), 0.4)) * (0.74 + 0.46 * light) + frosted(n) * 0.16;
       o = vec4(show(c), 1.0) * uFade;
       return;
     }
     vec2 half_ = vec2(${f(TEL.SW / 2)}, ${f(TEL.SH / 2)});
     float px = fwidth(vL.x) * 0.8;
     float d = box(vL.xy, half_, 0.135), isle = box(vL.xy - vec2(0.0, half_.y - 0.082), vec2(0.150, 0.043), 0.043);
-    float inside = 1.0 - smoothstep(-px, px, d), hole = 1.0 - smoothstep(-px, px, isle);
+    float inside = 1.0 - smoothstep(-px, px, d), hole = (1.0 - smoothstep(-px, px, isle)) * uIsle;
     vec3 black = show(mirror(r, 0.05) * 0.018);
     float a = mix(1.0, uGlass * 0.97, inside * (1.0 - hole));
     vec3 c = mix(black, glass(vL.xy / half_), inside);
@@ -81,17 +81,20 @@ const HOOK_VS = `
   void main() { vLook = aLook; vN = mat3(aM) * aNormal; vec4 w = aM * vec4(aPos, 1.0); vP = w.xyz; gl_Position = uVP * w; }`;
 
 const HOOK_FS = `
-  in vec3 vN, vP; in vec2 vLook; out vec4 o; // vLook: how solid, how bright
+  in vec3 vN, vP; in vec2 vLook; out vec4 o; // vLook: how solid, how bright (under 1: how much of it the water lets through)
   uniform vec3 uEye; ${WATERLIGHT}
+  float strip(float d, float half_, float soft, float s) { return smoothstep(soft + s, -s, abs(d) - half_) * half_ / (half_ + 0.4 * s); }
   void main() {
     vec3 n = normalize(vN), v = normalize(uEye - vP), r = reflect(-v, n);
-    float az = atan(r.x, r.z), mid = 1.0 - smoothstep(0.3, 0.7, abs(r.y));
+    float s = min(0.55 * length(fwidth(n)), 0.6); // how much the light changes across a pixel: a far hook's lights are at least as wide, so they don't sparkle
+    float az = atan(r.x, r.z), mid = 1.0 - smoothstep(0.3 - 0.3 * s, 0.7 + s, abs(r.y));
     vec3 c = mix(vec3(0.010, 0.026, 0.036), vec3(0.050, 0.130, 0.165), smoothstep(-0.7, 0.1, r.y));
-    c += vec3(0.72, 0.94, 1.0) * smoothstep(0.45, 0.80, r.y) * 0.95;                               // the surface above
-    c += vec3(0.55, 0.80, 0.90) * smoothstep(0.10, 0.0, abs(az + 0.95) - 0.14) * mid * 0.70;       // cool lights along the edges
-    c += vec3(0.30, 0.50, 0.58) * smoothstep(0.12, 0.0, abs(az - 1.25) - 0.08) * mid * 0.60;
+    c += vec3(0.72, 0.94, 1.0) * smoothstep(0.45 - s, 0.80 + s, r.y) * 0.95;                       // the surface above
+    c += vec3(0.55, 0.80, 0.90) * strip(az + 0.95, 0.14, 0.10, s) * mid * 0.95;                    // cool lights along the edges
+    c += vec3(0.30, 0.50, 0.58) * strip(az - 1.25, 0.08, 0.12, s) * mid * 0.80;
     c *= 0.75 + 0.7 * waterlight(vP.xy * 0.47, 0.0);
-    o = vec4(pow(c * vLook.y, vec3(1.0 / 2.2)) * vLook.x, vLook.x);
+    c = mix(vec3(0.005, 0.030, 0.056), c, min(vLook.y, 1.0)) * max(vLook.y, 1.0);                  // the further away, the more water in between
+    o = vec4(pow(c, vec3(1.0 / 2.2)) * vLook.x, vLook.x);
   }`;
 
 const LINE_VS = `
@@ -365,7 +368,10 @@ export async function createDevice(canvas, { kind, image, caustic, lost }) {
       const uVP = mul(project(2 * Math.atan(V.h / 2 / (V.px * DIST)), V.w, V.h, 0.05, 80, cx - V.w / 2, cy - V.h / 2), look(eye, [0, 0, 0]));
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       place(uM, 0, [0, 0, 0], pitch, yaw, 0);
-      use(gl, bodyP, { uVP, uM, uEye: eye, uT: time % 4000, uGlass: glass, uFade: 1, uCau, uTex });
+      // How much of the page the phone's screen still leaves free: at 1 it fills it, and its camera hole has faded away.
+      const free = Math.max(V.w, V.h / SCREEN.phone) / (V.px * TEL.SW * z);
+      const uIsle = cl((free - 1.03) / 0.09);
+      use(gl, bodyP, { uVP, uM, uEye: eye, uT: time % 4000, uGlass: glass, uFade: 1, uIsle, uCau, uTex });
       parts.forEach((m, i) => {
         bodyP.set.uPart(i);
         gl.depthMask(i < parts.length - 1 || glass > 0.5); // a clear screen hides nothing behind it

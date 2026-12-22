@@ -91,7 +91,8 @@ screen.
 
 The 3D scenes only run on devices with a real graphics card, motion allowed and no data saver (`gpu()` in `site.js`); the
 robots that test page speed and very old computers get the still versions. Add `?gl` to the address to force them on for
-tests.
+tests. If many frames come late, a scene draws fewer pixels (`stageScene`); it first measures how fast the browser runs
+(`takePace`), so a phone or laptop that saves battery, at half the frame rate, still gets the sharp picture.
 
 ## Book a call, and button glides
 
@@ -102,7 +103,9 @@ the guarantee's own button is on the screen).
 A button or link that jumps down the page glides there without playing the animations on the way: for the glide the
 page switches to its finished, still version (`html.flat`, where the dive is its whole photo and each pinned section is
 one still screen), then switches back where it lands. A link from another page to a section (`/#faq`) lands in the same
-place as the button would.
+place as the button would. After a reload, or on coming back from another page, visitors are where they were (`initPlace`):
+the browser can't do that by itself, because the page grows while it is set up. The place is kept with the page in the
+browser's own history, not in a cookie or in storage.
 
 ## The tools
 

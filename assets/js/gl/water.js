@@ -120,7 +120,8 @@ const SHOW = `
     o = vec4(max(c * edge + grain / 255.0 * step(0.001, edge), 0.0), dark * edge);
   }`;
 
-export async function createWater(deep) {
+// pace.late: how many milliseconds after the last one a frame counts as late (site.js).
+export async function createWater(deep, pace = { late: 24 }) {
   // The canvas is fixed to the screen, behind the deep part's sections (z-index -1 inside it). The water fades out at
   // the deep part's two ends, so it never shows over the dive or Contact.
   const canvas = document.createElement('canvas');
@@ -377,7 +378,7 @@ export async function createWater(deep) {
 
     // Keep it smooth: if many frames take too long, draw the water at a lower resolution.
     if (lastT && !calm) {
-      slow = Math.max(0, slow + (now - lastT > 22 ? 1 : -1));
+      slow = Math.max(0, slow + (now - lastT > pace.late ? 1 : -1));
       if (slow > 45 && tier < TIERS.length - 1) {
         tier++;
         slow = 0;

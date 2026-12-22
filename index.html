@@ -38,6 +38,7 @@
   }
   fit();
   window.addEventListener('resize', fit);
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; // site.js goes back to the visitor's place after a reload
 })(document.documentElement);
 </script>
 <link rel="stylesheet" href="assets/css/site.css">

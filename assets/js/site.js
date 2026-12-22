@@ -747,6 +747,24 @@
     return pictures.get(path);
   }
 
+  // How long the browser takes from one frame to the next while nothing is drawn: 8 to 17 ms, or 33 where it saves power (a
+  // phone or a laptop low on battery). Only frames that come later than `late` are slow because of the drawing.
+  const pace = { late: 24 };
+  function takePace() {
+    const gaps = [];
+    let last = 0;
+    const tick = (now) => {
+      if (last) gaps.push(now - last);
+      last = now;
+      if (gaps.length < 24) requestAnimationFrame(tick);
+      else {
+        const gap = gaps.sort((a, b) => a - b)[6];
+        if (gap > 28 && gap < 40) pace.late = 1.45 * gap;
+      }
+    };
+    requestAnimationFrame(tick);
+  }
+
   /* One scene's life. It draws only while its section is on (or close to) the screen and the tab is visible, and gives
      its graphics memory back when the section is far away, so a phone never holds more than it needs.
      - el: the section; load(): makes the scene (a promise of an object with rest(), which lets go of its memory)
@@ -754,8 +772,9 @@
      - frame(scene, now, dt, odd): one frame (odd: true on every second one, for what may move at half the rate)
      - settle(): ends its moves at once, where the scroll says; called when the section leaves the screen or comes back,
        perhaps in one jump (End, the scrollbar), because the next scene may stand on this one
-     If many frames take too long, it lowers the resolution by itself. */
-  function stageScene({ el, load, size, frame, settle, most = 3.2e6, area }) {
+     If many frames come late, it draws fewer pixels, in three steps; if that doesn't help, something else is slow, and it
+     draws them all again. */
+  function stageScene({ el, load, size, frame, settle, area, most = 3.2e6, sharp = (dpr) => Math.min(dpr, 2) }) {
     let sc = null;
     let asked = false;
     let near = false;
@@ -763,8 +782,11 @@
     let raf = 0;
     let last = 0;
     let odd = false;
-    let slow = 0;
-    let cut = 1;
+    let slow = 0; // frames that came late, less those that didn't
+    let gap = 0; // the time from frame to frame, on average
+    let cut = 1; // the share of the full resolution
+    let before = 0; // the gap at full resolution
+    let done = forced;
     const loop = (now) => {
       raf = 0;
       if (!near || document.hidden) return;
@@ -774,14 +796,21 @@
       if (sc && !sized) {
         sized = true;
         const [w, h] = area();
-        size(sc, Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(most / Math.max(1, w * h))) * cut);
+        size(sc, Math.min(sharp(window.devicePixelRatio || 1), Math.sqrt(most / Math.max(1, w * h))) * cut);
       }
-      if (last && now - last > 24) slow++;
-      else if (slow > 0) slow--;
+      if (last) {
+        gap += (Math.min(200, now - last) - gap) * 0.06;
+        slow = Math.max(0, slow + (now - last > pace.late ? 1 : -1));
+      }
       last = now;
       frame(sc, now, dt, odd);
-      if (slow > 40 && cut > 0.45 && sc && !forced) {
-        cut *= 0.78;
+      if (slow > 40 && sc && !done) {
+        if (cut === 1) before = gap;
+        if (cut > 0.5) cut *= 0.78;
+        else {
+          done = true;
+          if (gap > 0.85 * before) cut = 1;
+        }
         slow = 0;
         sized = false;
       }
@@ -859,7 +888,7 @@
     const load = () => {
       if (asked || !gpu()) return;
       asked = true;
-      scene('water').then((m) => m.createWater(deep)).catch((err) => { if (window.console) console.error(err); });
+      scene('water').then((m) => m.createWater(deep, pace)).catch((err) => { if (window.console) console.error(err); });
     };
     whenIdle(load, 3000);
     if ('IntersectionObserver' in window) {
@@ -1150,8 +1179,8 @@
     const holdMid = (i) => (SLIDES[i][1] + SLIDES[i + 1][0]) / 2; // the middle of step i's still stretch
     how.land = holdMid(0) / RUN;
 
-    // The device's screen at rest: its width and centre (sw, cx, cy), the zoom at which it covers the whole stage (z1),
-    // and the stage's size (W, L; H is the small viewport's height).
+    // The device's screen at rest: its width and centre (sw, cx, cy), the zoom at which it covers the whole stage, its
+    // round corners too (z1), and the stage's size (W, L; H is the small viewport's height).
     let M = null;
     let kind = null;
     function measure() {
@@ -1183,7 +1212,7 @@
       const sy = phone ? cy - 0.37 * sh : cy - 0.5 * sh + 0.017 * H;
       const wide = phone ? W - 2 * pad : Math.min(0.5 * W, (cy + 0.5 * sh - sy - 8) / 0.54);
       const ns = phone ? Math.min(0.3 * H, 0.92 * sw) : 1.02 * H; // the numbers' font size (they stand 0.715 of it high)
-      M = { W, H, L, phone, sw, cx: W / 2, cy, wide, z1: 1.05 * Math.max(W / sw, (2 * L - H) / sh), gap: Math.max(0.92 * W, 0.62 * W + 0.5 * wide) };
+      M = { W, H, L, phone, sw, cx: W / 2, cy, wide, z1: (phone ? 1.08 : 1.05) * Math.max(W / sw, (2 * L - H) / sh), gap: Math.max(0.92 * W, 0.62 * W + 0.5 * wide) };
       M.lz = Math.log(M.z1);
       const set = (k, v) => stage.style.setProperty(k, Math.round(v) + 'px');
       set('--sm', wide);
@@ -1480,6 +1509,7 @@
     const life = stageScene({
       el: sec,
       area: () => [holder.offsetWidth * SPARE * M.big, holder.offsetWidth * SPARE * M.big],
+      sharp: (dpr) => Math.min(2 * dpr, 3), // finer than the screen: its small letters and beads stay smooth as it turns
       load: async () => {
         const px = holder.offsetWidth * M.big * Math.min(2, window.devicePixelRatio || 1);
         const [mod, map, caustic] = await Promise.all([
@@ -1730,29 +1760,20 @@
     });
   }
 
-  /* ------------------------------------------------------------------ links from other pages */
+  /* ------------------------------------------------------------------ a reload, and links from other pages */
 
-  // A link from another page to a section (the privacy page's and the 404 page's links, e.g. /#faq) lands where a
-  // button glide would: just below the header, or for a pinned section on its landing state (the first step, the coin
-  // in its place). The browser's own jump happens before the sections below the first screen are set up, so it would
-  // land too high.
-  function initHashLanding() {
-    let id = '';
-    try { id = decodeURIComponent(window.location.hash.slice(1)); } catch (err) { return; }
-    const el = id ? document.getElementById(id) : null;
-    if (!el) return;
-    let moved = false; // the visitor scrolled first: leave the page where it is
+  // The page grows while it is set up (the pinned sections), so the browser's own jumps, back to the visitor's place after
+  // a reload or to a section of the address, happen too early and end up elsewhere. These two do it instead.
+
+  // Goes to the height that where() gives, once the page and its fonts have loaded, and again if the page's height still
+  // changes in the next 2 seconds. Not if the visitor has scrolled in the meantime.
+  function landAt(where) {
+    let moved = false;
     const mark = () => { moved = true; };
     ['wheel', 'touchstart', 'keydown'].forEach((t) => window.addEventListener(t, mark, { once: true, passive: true }));
     const land = () => {
-      if (moved || flat || gliding) return;
-      const scene = pins.find((s) => s.pinned && s.sec === el);
-      const header = document.querySelector('.site-header');
-      const offset = id !== 'book' && header ? header.offsetHeight : 0;
-      const y = scene ? scene.top + scene.land * scene.total : el.getBoundingClientRect().top + window.scrollY - offset;
-      window.scrollTo(0, Math.max(0, Math.min(maxScroll(), Math.round(y))));
+      if (!moved && !flat && !gliding) window.scrollTo(0, Math.max(0, Math.min(maxScroll(), Math.round(where()))));
     };
-    // Once the page and its fonts have loaded, and again if the page's height still changes in the next 2 seconds.
     const start = () => {
       const fonts = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
       fonts.then(() => requestAnimationFrame(() => {
@@ -1766,6 +1787,53 @@
     };
     if (document.readyState === 'complete') start();
     else window.addEventListener('load', start);
+    return land;
+  }
+
+  // After a reload, or coming back from another page, the visitor is where they were. Their place is kept with the page
+  // in the browser's history, as a section and how far into it, so it also holds when the window has another size.
+  const PLACES = ['dive', 'ads', 'how', 'guarantee', 'faq', 'book'].map($).filter(Boolean);
+  let place = null; // the place to go back to
+  function initPlace() {
+    const h = window.history;
+    const was = h.state && h.state.place;
+    if (Array.isArray(was) && PLACES.some((el) => el.id === was[0]) && was[1] >= 0) place = { el: $(was[0]), part: was[1] };
+    const keep = () => {
+      if (flat || gliding) return;
+      const y = window.scrollY;
+      let at = null;
+      PLACES.forEach((el) => {
+        const top = docTop(el);
+        if (top <= y + 1) at = [el.id, Math.max(0, y - top) / el.offsetHeight];
+      });
+      try { h.replaceState({ ...h.state, place: at }, ''); } catch (err) { /* a frame that may not */ }
+    };
+    let timer = 0;
+    window.addEventListener('scroll', () => {
+      clearTimeout(timer);
+      timer = setTimeout(keep, 200);
+    }, { passive: true });
+    window.addEventListener('pagehide', keep); // (too late in Chrome, hence the timer)
+  }
+  function goBack() {
+    if (place) landAt(() => docTop(place.el) + place.part * place.el.offsetHeight)();
+  }
+
+  // A link from another page to a section (the privacy page's and the 404 page's links, e.g. /#faq) lands where a
+  // button glide would: just below the header, or for a pinned section on its landing state (the first step, the coin
+  // in its place).
+  function initHashLanding() {
+    if (place) return;
+    let id = '';
+    try { id = decodeURIComponent(window.location.hash.slice(1)); } catch (err) { return; }
+    const el = id ? document.getElementById(id) : null;
+    if (!el) return;
+    landAt(() => {
+      const scene = pins.find((s) => s.pinned && s.sec === el);
+      const header = document.querySelector('.site-header');
+      const offset = id !== 'book' && header ? header.offsetHeight : 0;
+      return scene ? scene.top + scene.land * scene.total : el.getBoundingClientRect().top + window.scrollY - offset;
+    });
   }
 
   /* ------------------------------------------------------------------ start */
@@ -1779,15 +1847,20 @@
   tryRun(initNav);
   tryRun(initBarHide);
   tryRun(initWater);
-  // The rest is below the first screen: it starts right after the first paint, so the page shows sooner.
+  tryRun(initPlace);
+  window.addEventListener('load', takePace);
+  // The rest is below the first screen: it starts right after the first paint, so the page shows sooner. After a reload
+  // further down it starts at once, so that the first thing painted is the visitor's place.
   const rest = () => {
     tryRun(initReel);
     tryRun(initHow);
     tryRun(initCoin);
     tryRun(initFaq);
     tryRun(initForm);
+    tryRun(goBack);
     tryRun(initHashLanding);
   };
-  if (document.visibilityState === 'visible') requestAnimationFrame(() => setTimeout(rest, 0));
+  if (place && !(place.el.id === 'dive' && place.part === 0)) rest();
+  else if (document.visibilityState === 'visible') requestAnimationFrame(() => setTimeout(rest, 0));
   else setTimeout(rest, 0);
 })();

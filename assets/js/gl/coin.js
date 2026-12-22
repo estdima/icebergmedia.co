@@ -39,6 +39,7 @@ const FS = `
       vec3 m = vec3(texture(uMap, cell(q, t)).r, texture(uMap, cell(q, t + 1.0)).r, texture(uMap, cell(q, t + 2.0)).r);
       float around = texture(uMap, cell(q, t + 2.0), 3.6).r; // how near the relief is: a little shade at its foot
       vec2 slope = (m.xy * 255.0 - 127.5) / 127.5;
+      float wide = min(0.7 * length(fwidth(slope)), 0.5); // how much the reflection changes across a pixel: it is blurred by as much, so fine edges don't sparkle
       float frost = m.z, plain = 1.0 - smoothstep(0.02, 0.25, max(frost, length(slope) * 1.6));
       vec2 dome = p * 0.105; // struck coins are never quite flat
       vec2 grain = (vec2(hash(floor(gl_FragCoord.xy)), hash(floor(gl_FragCoord.yx) + 7.0)) - 0.5) * 0.10 * frost;
@@ -59,8 +60,8 @@ const FS = `
         mir *= mix(0.74, 1.8, smoothstep(0.09, 0.42, mir.g)) * (1.0 - 0.30 * smoothstep(0.35, 0.8, mir.g)); // struck silver: the fans of light stand out from a dark mirror
         float a = atan(pr.y, pr.x) * 120.0;
         mir *= 1.0 + 0.30 * sin(a) * (1.0 - smoothstep(0.8, 2.4, fwidth(a))) * smoothstep(0.05, 0.3, length(pr));
-        mir = mix(mirror(reflect(-v, wn), 0.03), mir, ray);
-      } else mir = mirror(reflect(-v, wn), 0.03 + 0.30 * frost);
+        mir = mix(mirror(reflect(-v, wn), 0.03 + wide), mir, ray);
+      } else mir = mirror(reflect(-v, wn), 0.03 + max(wide, 0.30 * frost));
       // turned so far that the field flashes, the frosted parts look darker than it
       float flash = smoothstep(0.16, 0.50, mirror(reflect(-v, normalize(turn * vec3(0.0, 0.0, side.z))), 0.25).g);
       vec3 fro = frosted(wn) * (0.70 + 0.66 * light) * (1.0 - 0.42 * flash) + mirror(reflect(-v, wn), 0.42) * 0.16;
@@ -69,7 +70,8 @@ const FS = `
       col *= 1.0 - 0.45 * smoothstep(0.866, ${INNER}, r); // the rim's shade
     } else if (vPart < 2.5) {
       SOFT = vec2(-0.34, 0.50); // the polished rim catches more of the light
-      col = mirror(reflect(-v, n), 0.035) * (0.82 + 0.35 * light) + frosted(n) * 0.07;
+      float wide = min(0.8 * length(fwidth(n)), 0.5);
+      col = mirror(reflect(-v, n), 0.035 + wide) * (0.82 + 0.35 * light) + frosted(n) * 0.07;
     } else {
       SOFT = vec2(-0.30, 0.52);
       float a = atan(vL.y, vL.x) * 168.0, w = 1.0 - smoothstep(0.7, 2.6, fwidth(a)), s = sin(a);
