@@ -125,8 +125,10 @@ const SHOW = `
     o = vec4(max(c * edge + grain / 255.0 * step(0.001, edge), 0.0), dark * edge);
   }`;
 
-// pace.late: how many milliseconds after the last one a frame counts as late (site.js).
-export async function createWater(deep, pace = { late: 24 }) {
+// pace.late: how many milliseconds after the last one a frame counts as late; turn: awaited before each piece of work that
+// could hold up a frame (both from site.js).
+export async function createWater(deep, { pace, turn }) {
+  await turn();
   // The canvas is fixed to the screen, behind the deep part's sections (z-index -1 inside it). The water fades out at
   // the deep part's two ends, so it never shows over the dive or Contact.
   const canvas = document.createElement('canvas');
@@ -138,8 +140,10 @@ export async function createWater(deep, pace = { late: 24 }) {
   const simP = waves ? program(gl, VS, SIM, ['aPos']) : null;
   const lightP = program(gl, VS, LIGHT, ['aPos']);
   const showP = program(gl, VS, SHOW, ['aPos']);
+  await turn();
   const uN = texture(gl, noise(128, 11), { repeat: 2, aniso: 1 });
   await ready(gl, [simP, lightP, showP].filter(Boolean));
+  await turn();
   let gone = false;
   onLost(canvas, () => {
     gone = true;
@@ -379,7 +383,7 @@ export async function createWater(deep, pace = { late: 24 }) {
     lastY = y;
     const rip = waves && !calm;
     if (rip) ripple(Math.max(0.004, Math.min(0.05, lastT ? (now - lastT) / 1000 : 0.016)), shift);
-    if (moved || odd || calm || !fresh) { // the light drifts slowly: every other frame will do, unless the page moves
+    if (odd || (calm && !moved) || !fresh) { // the light drifts slowly: every other frame will do
       const l = lightAt(y);
       pass(lightP, glow, { uN, uRes: [W, H], uT: (now / 1000) % 4000, uSun: [l.lx, l.ly, l.gain, l.deep], uHole: [l.hx, l.hr, l.hk, l.amb] });
       fresh = true;
@@ -400,7 +404,7 @@ export async function createWater(deep, pace = { late: 24 }) {
     // Keep it smooth: if many frames take too long, draw the water at a lower resolution.
     if (lastT && !calm) {
       slow = Math.max(0, slow + (now - lastT > pace.late ? 1 : -1));
-      if (slow > 45 && tier < TIERS.length - 1) {
+      if (slow > 24 && tier < TIERS.length - 1) {
         tier++;
         slow = 0;
         fresh = false;
@@ -427,7 +431,13 @@ export async function createWater(deep, pace = { late: 24 }) {
     });
   };
   window.addEventListener('resize', remeasure);
-  if ('ResizeObserver' in window) new ResizeObserver(remeasure).observe(deep);
+  let settled = 0; // the deep part's height changes in every frame while an answer of the FAQ opens: once it has come to rest
+  if ('ResizeObserver' in window) {
+    new ResizeObserver(() => {
+      clearTimeout(settled);
+      settled = setTimeout(remeasure, 140);
+    }).observe(deep);
+  }
   document.addEventListener('visibilitychange', wake);
   // A button glide switched the page to or from its still version: it jumped rather than scrolled, so the water stays.
   window.addEventListener('iceberg:jump', () => {
@@ -435,6 +445,12 @@ export async function createWater(deep, pace = { late: 24 }) {
     lastY = window.scrollY;
   });
   measure();
+  // One unseen frame, so that everything the water takes is there before the first ripple.
+  if (waves) ripple(1 / 60, 0);
+  const l0 = lightAt(window.scrollY);
+  pass(lightP, glow, { uN, uRes: [W, H], uT: 0, uSun: [l0.lx, l0.ly, l0.gain, l0.deep], uHole: [l0.hx, l0.hr, l0.hk, l0.amb] });
+  pass(showP, null, { uH: glow.tex, uL: glow.tex, uCell: [1, 1], uSoft: [1 / glow.w, 1 / glow.h], uRes: [W, H], uDeep: [1e6, 2e6], uTop: 0, uIn: 1, uRip: 0 });
+  gl.flush();
   new IntersectionObserver((en) => {
     on = en[en.length - 1].isIntersecting;
     if (on) {

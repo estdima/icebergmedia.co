@@ -11,10 +11,10 @@ assets/js/site.js   the dive, the ads reel, the laptop scene, the coin's moves, 
                     reveals, FAQ, contact form
 assets/js/gl/       the 3D scenes, plain WebGL 2 without a library, loaded after the page itself:
                     reel.js (the film), device.js (the laptop, the phone, the hooks), coin.js, water.js; core.js is shared
-assets/img/         logos, the two iceberg photos (WebP + JPG in several sizes), the iceberg cut out of the first one
-                    (iceberg-tip), the laptop, the coin, the light in the water (caustic). logo-sky.svg is the logo at
-                    the top of the page, over the sky; logo-dark.svg is for dark grounds. email-logo.png is in the form's
-                    emails; logo-light.svg isn't used on the site
+assets/img/         logos, the two iceberg photos (WebP + JPG in several sizes), the iceberg cut out of each of them
+                    (iceberg-tip, iceberg-contact-tip), the laptop, the coin, the light in the water (caustic).
+                    logo-sky.svg is the logo at the top of the page, over the sky; logo-dark.svg is for dark grounds.
+                    email-logo.png is in the form's emails; logo-light.svg isn't used on the site
 assets/fonts/       Special Gothic in three widths, self-hosted, with its licence
 assets/ads/         the sample ads (still images, WebP)
 tools/              the scripts that made the pictures and the fonts; not part of the page (see "The tools")
@@ -40,6 +40,27 @@ the peak stands between "truly" and "work." As the camera sinks, the iceberg ris
 horizon. Where everything sits is worked out in `site.css` (`.dive`) for any screen; browsers that can, run the dive in
 CSS, and `site.js` moves it in the others.
 
+The page ends as it began: back at the surface, "Contact us" stands in the sky behind the second iceberg in the same three
+layers, and the form is written on fine lines in the sky beside it, like the lines between the questions above. It has no
+panel, on purpose: a box on that sky looked hard and out of place. On phones the heading comes first, then the form, then
+the iceberg.
+
+## The motion
+
+Everything that moves is made to stay smooth on a phone in the middle of a swipe:
+
+- Nothing is made ready while the page moves. A 3D scene's pictures, its programs and its first frame take longer than one
+  frame of the screen, so they are done one piece at a time while the page stands still, long before the scene comes up
+  (`turns` and `prepare` in `site.js`; `warm()` in the modules draws everything once, unseen).
+- What slides by itself (the steps, the guarantee's promise, the questions, the headings) moves finished layers, with
+  transforms and opacity only, so the browser can do it without the page's script and without laying the page out again.
+  An answer that opens slides the rest of the page down instead of growing (`initFaq`).
+- What follows the scroll or the mouse (the view into the laptop, the hooks, the coin, the film) follows on springs that
+  don't swing back and that look the same at any frame rate (`follower` in `site.js`).
+- Fast things have a little motion blur, as a camera would give them: the film while it runs (`gl/reel.js`) and the titles
+  of the steps while they slide (`.run` in `site.css`, painted once by `paint` in `site.js`).
+- A scene that only floats draws every second frame, and one that can't keep up draws fewer pixels (`stageScene`).
+
 ## The sample ads
 
 Still images only, with no captions. In `index.html` they are one row (`.ads-row`). With motion on, `site.js` turns the
@@ -59,7 +80,8 @@ with the picture's real `width` and `height` and an `alt` text that says what th
 12), any shape, any order.
 
 Under the ads, "Run Ads like all the big brands" shows the Mammut, The North Face, Arc'teryx, Nike and Adidas logos,
-faint, in one line (wrapping on phones). They are shown as examples of big brands, not as clients. Each file in
+faint, in one line. On phones they stand one under the other like the credits of a film, each at its brightest in the
+middle of the screen: a place to breathe between two busy scenes. They are shown as examples of big brands, not as clients. Each file in
 assets/img/brands/ is the brand's own logo shape, painted white and cropped tight; the heights in site.css (.b-mammut and
 so on) make them look the same size.
 
@@ -72,7 +94,8 @@ each beside a big outlined number.
 With motion, the section is pinned for four screens (`initHow` in `site.js`, `.h-pin` in `site.css`). It starts as a
 plain screen with the heading: the screen of a laptop (a phone on phones held upright) seen from so close that it fills
 the view. Scrolling pulls the view back into the deep, where the laptop floats with a blank screen, and the steps slide
-past in front of it one after another. With step 2, fishing hooks come down around it; with step 3 the losers are cut and
+past in front of it one after another. The scroll only says which step is in front (`NEXT` in `initHow`); it slides in by
+itself, always at the same pace (`--slide` in `site.css`), so it never races past or stops halfway. With step 2, fishing hooks come down around it; with step 3 the losers are cut and
 sink, and the winners stay. Then the guarantee's coin appears on the laptop's screen and the view goes back into it. The
 timeline (in screens of scroll) is at the top of `initHow`.
 
@@ -83,7 +106,7 @@ size), so that both lines keep the same length.
 
 A struck silver coin (`gl/coin.js`): the front shows the 3 months seal, the back the Iceberg logo. The section starts
 while the view is still going into the laptop's screen, with the coin on it; then the coin turns over once on its way to
-its place on the left, and the promise slides up beside it. It tilts towards the mouse (on touch screens it sways a
+its place on the left, and the promise slides up beside it by itself. It tilts towards the mouse (on touch screens it sways a
 little by itself). Until it has loaded, or without 3D, the same moves play with two pictures of it. On screens where the
 whole promise doesn't fit, the section isn't pinned and the coin only turns over as it comes into view. There are no
 lines above or below the section, on purpose: they made the coin's moves look crooked.
@@ -111,7 +134,8 @@ the guarantee's own button is on the screen).
 
 A button or link that jumps down the page glides there without playing the animations on the way: for the glide the
 page switches to its finished, still version (`html.flat`, where the dive is its whole photo and each pinned section is
-one still screen), then switches back where it lands. A link from another page to a section (`/#faq`) lands in the same
+one still screen), then switches back where it lands. Contact lands with its first words just under the header, and on a
+phone so that the whole form is on the screen (`landing`). A link from another page to a section (`/#faq`) lands in the same
 place as the button would. After a reload, or on coming back from another page, visitors are where they were (`initPlace`):
 the browser can't do that by itself, because the page grows while it is set up. The place is kept with the page in the
 browser's own history, not in a cookie or in storage.
@@ -123,7 +147,7 @@ needs and how to run it:
 
 ```
 fonts.py            cuts Special Gothic down to the characters and widths the site uses
-iceberg-tip.py      cuts the iceberg out of the hero photo
+iceberg-tip.py      cuts the iceberg out of the hero photo and out of Contact's
 laptop.py           models and renders the laptop (Blender)
 coin-relief.py      draws the coin's two faces as reliefs
 coin-stills.js      takes the two still pictures of the finished coin
@@ -136,7 +160,7 @@ og-image.js         draws the preview image for shared links from the page itsel
 Everything below the first screen is set up right after the first paint, and fonts swap in. The ads load as
 they come near the screen; the Contact photo, the water and the 3D scenes load once the page is idle (or sooner, when
 their section comes near), and a scene gives its graphics memory back when its section is far away. A page-speed check
-(Lighthouse, 2026-12-22, on a local server that compresses like GitHub Pages) gave 96 to 98 out of 100 on a slow phone and
+(Lighthouse, 2026-12-22, on a local server that compresses like GitHub Pages) gave 95 to 97 out of 100 on a slow phone and
 100 on a computer, with no layout shifts, and 100 for accessibility.
 
 ## The contact form

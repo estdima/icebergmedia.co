@@ -188,14 +188,6 @@ export function texture(gl, src, { repeat = 0, premultiply = false, aniso = 8 } 
   return t;
 }
 
-export const picture = (url) => new Promise((ok, no) => {
-  const im = new Image();
-  im.decoding = 'async';
-  im.onload = () => ok(im);
-  im.onerror = () => no(new Error('not loaded: ' + url));
-  im.src = url;
-});
-
 // Calls lost() when the browser takes the graphics memory back (a phone does, after a while in the background).
 export function onLost(canvas, lost) {
   canvas.addEventListener('webglcontextlost', (e) => {

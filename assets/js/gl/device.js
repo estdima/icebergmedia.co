@@ -56,8 +56,8 @@ const TEL_FS = `
   const vec2 SOFT = vec2(-0.30, 0.52); ${WATERLIGHT} ${SILVER} ${BOX} ${GLASS}
   void main() {
     vec3 v = normalize(uEye - vP), n = normalize(vN), r = reflect(-v, n);
-    float light = waterlight(vP.xy * 1.6, 0.0);
     if (uPart < 0.5) {
+      float light = waterlight(vP.xy * 1.6, 0.0);
       vec3 c = mirror(r, 0.10 + min(0.7 * length(fwidth(n)), 0.4)) * (0.74 + 0.46 * light) + frosted(n) * 0.16;
       o = vec4(show(c), 1.0) * uFade;
       return;
@@ -65,6 +65,12 @@ const TEL_FS = `
     vec2 half_ = vec2(${f(TEL.SW / 2)}, ${f(TEL.SH / 2)});
     float px = fwidth(vL.x) * 0.8;
     float d = box(vL.xy, half_, 0.135), isle = box(vL.xy - vec2(0.0, half_.y - 0.082), vec2(0.150, 0.043), 0.043);
+    if (d < -2.0 * px && isle > 2.0 * px) { // nearly all of it is plain screen: quickly done
+      float a = uGlass * 0.97 * uFade;
+      if (a < 0.004) discard;
+      o = vec4(glass(vL.xy / half_) * a, a);
+      return;
+    }
     float inside = 1.0 - smoothstep(-px, px, d), hole = (1.0 - smoothstep(-px, px, isle)) * uIsle;
     vec3 black = show(mirror(r, 0.05) * 0.018);
     float a = mix(1.0, uGlass * 0.97, inside * (1.0 - hole));
@@ -82,19 +88,14 @@ const HOOK_VS = `
 
 const HOOK_FS = `
   in vec3 vN, vP; in vec2 vLook; out vec4 o; // vLook: how solid, how bright (under 1: how much of it the water lets through)
-  uniform vec3 uEye; ${WATERLIGHT}
-  float strip(float d, float half_, float soft, float s) { return smoothstep(soft + s, -s, abs(d) - half_) * half_ / (half_ + 0.4 * s); }
+  uniform vec3 uEye; const vec2 SOFT = vec2(-0.36, 0.44); ${WATERLIGHT} ${SILVER}
   void main() {
     vec3 n = normalize(vN), v = normalize(uEye - vP), r = reflect(-v, n);
     float s = min(0.55 * length(fwidth(n)), 0.6); // how much the light changes across a pixel: a far hook's lights are at least as wide, so they don't sparkle
-    float az = atan(r.x, r.z), mid = 1.0 - smoothstep(0.3 - 0.3 * s, 0.7 + s, abs(r.y));
-    vec3 c = mix(vec3(0.010, 0.026, 0.036), vec3(0.050, 0.130, 0.165), smoothstep(-0.7, 0.1, r.y));
-    c += vec3(0.72, 0.94, 1.0) * smoothstep(0.45 - s, 0.80 + s, r.y) * 0.95;                       // the surface above
-    c += vec3(0.55, 0.80, 0.90) * strip(az + 0.95, 0.14, 0.10, s) * mid * 0.95;                    // cool lights along the edges
-    c += vec3(0.30, 0.50, 0.58) * strip(az - 1.25, 0.08, 0.12, s) * mid * 0.80;
-    c *= 0.75 + 0.7 * waterlight(vP.xy * 0.47, 0.0);
-    c = mix(vec3(0.005, 0.030, 0.056), c, min(vLook.y, 1.0)) * max(vLook.y, 1.0);                  // the further away, the more water in between
-    o = vec4(pow(c, vec3(1.0 / 2.2)) * vLook.x, vLook.x);
+    float light = waterlight(vP.xy * 0.47, 0.0);
+    vec3 c = mirror(r, 0.08 + s) * (0.80 + 0.45 * light) + frosted(n) * (0.22 + 0.16 * light);
+    c = mix(vec3(0.006, 0.034, 0.062), c, min(vLook.y, 1.0)) * max(vLook.y, 1.0);                  // the further away, the more water in between
+    o = vec4(show(c) * vLook.x, vLook.x);
   }`;
 
 const LINE_VS = `
@@ -248,8 +249,10 @@ function hookShape() {
 }
 
 /* Where the hooks hang: x, y: their eye on the screen (0 to 1); z: how near (units of the scene, + is in front of the
-   screen); s: size; ry: how far turned; at: when each comes down (0 to 0.45); dir: which way it swings and falls;
-   win: a winner, which stays when the others are cut. The middle stays free for the steps' text. */
+   screen); s: size; ry: how far turned (0: open to the right, 3.1: to the left); at: when each comes down (0 to 0.45);
+   dir: which way it swings and falls; win: a winner, which stays when the others are cut. The steps' text stays free:
+   beside the laptop they hang on both sides of it, on phones above the title and down the two edges, most of them in
+   front of the phone, where they stand out against its black glass. */
 const HOOKS = {
   laptop: [
     { x: 0.070, y: 0.34, z: 1.5, s: 1.05, ry: 0.5, at: 0.10, dir: 1 }, { x: 0.185, y: 0.70, z: -2.2, s: 0.95, ry: -0.6, at: 0.22, dir: -1 },
@@ -261,18 +264,20 @@ const HOOKS = {
     { x: 0.765, y: 0.07, z: -6.5, s: 1, ry: 0.35, at: 0.30, dir: -1 }, { x: 0.044, y: 0.10, z: -1.6, s: 0.9, ry: -0.9, at: 0.08, dir: -1, win: 1 },
   ],
   phone: [
-    { x: 0.075, y: 0.74, z: 0.55, s: 0.40, ry: 0.4, at: 0.10, dir: 1 }, { x: 0.935, y: 0.49, z: 0.40, s: 0.42, ry: -0.5, at: 0.18, dir: -1, win: 1 },
-    { x: 0.060, y: 0.62, z: -0.9, s: 0.42, ry: -0.5, at: 0.24, dir: -1 }, { x: 0.930, y: 0.80, z: -0.8, s: 0.42, ry: 2.4, at: 0.05, dir: 1 },
-    { x: 0.22, y: 0.075, z: -1.6, s: 0.42, ry: 0.8, at: 0.02, dir: 1 }, { x: 0.80, y: 0.055, z: -1.8, s: 0.42, ry: -0.6, at: 0.14, dir: -1 },
-    { x: 0.50, y: 0.03, z: -2.4, s: 0.42, ry: 0.4, at: 0.30, dir: 1 }, { x: 0.02, y: 0.84, z: -1.9, s: 0.42, ry: 0.6, at: 0.36, dir: 1, win: 1 },
-    { x: 0.985, y: 0.88, z: -2.0, s: 0.42, ry: 2.9, at: 0.42, dir: -1 },
+    { x: 0.185, y: -0.004, z: 0.60, s: 0.42, ry: 0.35, at: 0.05, dir: 1, win: 1 }, { x: 0.500, y: -0.035, z: 0.35, s: 0.36, ry: -0.5, at: 0.22, dir: -1 },
+    { x: 0.800, y: -0.010, z: 0.85, s: 0.44, ry: 2.75, at: 0.12, dir: 1 }, { x: 0.968, y: 0.470, z: 0.70, s: 0.56, ry: 2.8, at: 0.02, dir: -1, win: 1 },
+    { x: 0.028, y: 0.448, z: 0.50, s: 0.48, ry: 0.5, at: 0.16, dir: 1 }, { x: 0.450, y: 0.795, z: -0.80, s: 0.42, ry: -0.45, at: 0.30, dir: -1, win: 1 },
+    { x: 0.900, y: 0.780, z: -1.0, s: 0.42, ry: 0.5, at: 0.38, dir: 1 }, { x: 0.140, y: 0.800, z: -1.5, s: 0.46, ry: 2.6, at: 0.26, dir: 1 },
+    { x: 0.045, y: 0.075, z: -1.2, s: 0.42, ry: 0.8, at: 0.42, dir: -1 },
   ],
 };
 
 /* ------------------------------------------------------------------ the scene */
 
-// kind: 'laptop' or 'phone'; image: the laptop's picture (laptop only); caustic: the water's light.
-export async function createDevice(canvas, { kind, image, caustic, lost }) {
+// kind: 'laptop' or 'phone'; image: the laptop's picture (laptop only); caustic: the water's light; turn: awaited before
+// each piece of work that could hold up a frame (site.js).
+export async function createDevice(canvas, { kind, image, caustic, lost, turn }) {
+  await turn();
   const gl = open(canvas);
   if (!gl) throw new Error('no WebGL 2');
   let gone = false;
@@ -286,9 +291,10 @@ export async function createDevice(canvas, { kind, image, caustic, lost }) {
   const bodyP = program(gl, SCENE_VS, lap ? LAP_FS : TEL_FS, attrs);
   const hookP = program(gl, HOOK_VS, HOOK_FS, ['aPos', 'aNormal', 'aLook', 'aM']);
   const lineP = program(gl, LINE_VS, LINE_FS, ['aPos', 'aK']);
+  await turn();
   const parts = (lap ? laptopParts() : phoneParts()).map((s) => mesh(gl, [[0, 3, s.pos], [1, 3, s.nor]], s.ix));
 
-  const plan = HOOKS[kind];
+  const plan = HOOKS[kind].slice().sort((a, b) => (b.win || 0) - (a.win || 0)); // the winners first: the others fade out in front of them
   const H = plan.length;
   const place16 = new Float32Array(H * 16);
   const looks = new Float32Array(H * 2);
@@ -300,7 +306,9 @@ export async function createDevice(canvas, { kind, image, caustic, lost }) {
   for (let i = 0; i < H; i++) li.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2);
   const lines = mesh(gl, [[0, 3, lp, false], [1, 2, lk, false]], li);
 
+  await turn();
   const uCau = texture(gl, caustic, { repeat: 2, aniso: 4 });
+  if (lap) await turn();
   const uTex = lap ? texture(gl, image, { premultiply: true }) : null;
   await ready(gl, [bodyP, hookP, lineP]);
   gl.enable(gl.DEPTH_TEST);
@@ -331,15 +339,16 @@ export async function createDevice(canvas, { kind, image, caustic, lost }) {
       const haze = Math.min(1, Math.max(0.16, 1 - (far - 0.85) / 0.9));
       const hx = x + Math.sin(sway) * long + cut * cut * p.dir * 0.5 * p.s;
       const hy = y - cut * cut * (V.h * 0.72) * k;
-      place(place16, i * 16, [hx, hy, p.z], cut * 0.9 * p.dir, p.ry + time * 0.05 * p.dir + cut * 1.6, sway + cut * 2.2 * p.dir, p.s * (1 + 0.16 * win));
-      looks[i * 2] = (1 - cl((cut - 0.35) / 0.65)) * cl(down * 3);
-      looks[i * 2 + 1] = haze * (1 + 0.9 * win) * (1 - 0.55 * (p.win ? 0 : cl((hook - 1) / 0.3)));
+      const solid = (1 - cl((cut - 0.35) / 0.65)) * cl(down * 3);
+      place(place16, i * 16, [hx, hy, p.z], cut * 0.9 * p.dir, p.ry + 0.32 * Math.sin(time * 0.21 + i * 2.3) + cut * 1.6, sway + cut * 2.2 * p.dir, solid > 0.004 ? p.s * (1 + 0.16 * win) : 0); // 0: a gone hook must not hide one behind it
+      looks[i * 2] = solid;
+      looks[i * 2 + 1] = haze * (1 + 0.3 * win) * (1 - 0.55 * (p.win ? 0 : cl((hook - 1) / 0.3)));
       // its line: about a pixel wide at any depth; a cut line springs back up
-      const wide = 1.15 * k;
+      const wide = (lap ? 1.15 : 1.4) * k;
       const end = top + 0.4;
       const from = cut > 0 ? y + (end - y) * Math.min(1, cut * 2.2) + 0.02 : hy + 0.02 * p.s;
       const xb = cut > 0 ? x : hx;
-      const on = haze * 0.55 * (1 + win) * (1 - cl((cut - 0.3) / 0.5));
+      const on = haze * (lap ? 0.55 : 0.7) * (1 + 0.4 * win) * (1 - cl((cut - 0.3) / 0.5));
       lp.set([xb - wide, from, p.z, xb + wide, from, p.z, x - wide, end, p.z, x + wide, end, p.z], i * 12);
       lk.set([on, -1, on, 1, on, -1, on, 1], i * 8);
     });
@@ -356,6 +365,13 @@ export async function createDevice(canvas, { kind, image, caustic, lost }) {
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(ht * dpr);
       gl.viewport(0, 0, canvas.width, canvas.height);
+    },
+    // one frame with everything in it, unseen, so that nothing has to be got ready when the hooks come down
+    warm() {
+      if (gone || !V) return;
+      this.draw({ z: 1, cx: V.w / 2, cy: V.h / 2, glass: 1, hook: 1 });
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.flush();
     },
     // out of sight: let go of the canvas's memory (size() brings it back)
     rest() { canvas.width = canvas.height = 1; },
